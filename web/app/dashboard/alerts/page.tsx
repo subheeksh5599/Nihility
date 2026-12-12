@@ -1,0 +1,203 @@
+"use client"
+
+import { CheckIcon, CopyIcon, Loader2Icon, SendIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+
+import { EndTag, PageHeader, Panel, SideTag, Tag } from "@/components/dash/bits"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { toast } from "@/components/ui/toast"
+import { useNihility } from "@/lib/client/store"
+import { formatDay } from "@/lib/rules"
+
+function TelegramPanel() {
+  const status = useNihility((s) => s.status)
+  const profile = useNihility((s) => s.profile)
+  const link = useNihility((s) => s.telegramLink)
+  const unlink = useNihility((s) => s.telegramUnlink)
+  const refresh = useNihility((s) => s.refresh)
+  const busy = useNihility((s) => Boolean(s.busy.tg))
+  const [waiting, setWaiting] = useState(false)
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  useEffect(() => () => {
+    if (poll.current) clearInterval(poll.current)
+  }, [])
+  useEffect(() => {
+    if (waiting && profile?.telegram.linked) {
+      setWaiting(false)
+      if (poll.current) clearInterval(poll.current)
+      toast.add({ title: "Telegram connected", type: "success" })
+    }
+  }, [waiting, profile?.telegram.linked])
+
+  async function connect() {
+    const tab = window.open("", "_blank")
+    try {
+      const url = await link()
+      if (tab) tab.location.href = url
+      else window.location.href = url
+      setWaiting(true)
+      let n = 0
+      if (poll.current) clearInterval(poll.current)
+      poll.current = setInterval(() => {
+        n += 1
+        void refresh()
+        if (n > 40 && poll.current) {
+          clearInterval(poll.current)
+          setWaiting(false)
+        }
+      }, 3000)
+    } catch (err) {
+      tab?.close()
+      toast.add({ title: "Could not start the link", description: (err as Error).message, type: "error" })
+    }
+  }
+
+  if (!status) return <Panel title="Telegram"><p className="text-sm text-muted-foreground">Reading status</p></Panel>
+  if (!status.telegram.configured || !status.telegram.username) {
+    return (
+      <Panel title="Telegram">
+        <p className="text-sm">The bot is not connected on this deployment yet, so nothing can be sent.</p>
+        <p className="text-sm text-muted-foreground">Your reasons are saved and checked every day; alerts start the moment the bot is switched on.</p>
+      </Panel>
+    )
+  }
+  if (profile?.telegram.linked) {
+    return (
+      <Panel title="Telegram">
+        <p className="text-sm">
+          Connected{profile.telegram.username ? ` as @${profile.telegram.username}` : ""} since {formatDay(profile.telegram.linkedAt)}. Messages come from @{status.telegram.username}.
+        </p>
+        <Button
+          variant="outline"
+          className="w-fit"
+          disabled={busy}
+          onClick={async () => {
+            try {
+              await unlink()
+              toast.add({ title: "Telegram disconnected", type: "info" })
+            } catch (err) {
+              toast.add({ title: "Not disconnected", description: (err as Error).message, type: "error" })
+            }
+          }}
+        >
+          Disconnect
+        </Button>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Telegram">
+      <p className="text-sm text-muted-foreground">Opens @{status.telegram.username} with a one-time code. Press Start there and this page picks it up.</p>
+      <Button className="w-fit" onClick={connect} disabled={waiting}>
+        {waiting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+        {waiting ? "Waiting for Start in Telegram" : "Connect Telegram"}
+      </Button>
+    </Panel>
+  )
+}
+
+function KeyPanel() {
+  const key = useNihility((s) => s.key)
+  const restore = useNihility((s) => s.restoreKey)
+  const [copied, setCopied] = useState(false)
+  const [value, setValue] = useState("")
+  return (
+    <Panel title="Your key">
+      <p className="text-sm text-muted-foreground">Nihility has no accounts. This key in your browser is what your holdings and reasons are saved under. Keep a copy to open them on another device.</p>
+      <div className="flex gap-2">
+        <Input readOnly value={key ?? ""} aria-label="Your key" className="num bg-background text-xs" />
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Copy your key"
+          disabled={!key}
+          onClick={async () => {
+            await navigator.clipboard.writeText(key ?? "")
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          }}
+        >
+          {copied ? <CheckIcon /> : <CopyIcon />}
+        </Button>
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          try {
+            await restore(value)
+            setValue("")
+            toast.add({ title: "Key restored", type: "success" })
+          } catch (err) {
+            toast.add({ title: "Not restored", description: (err as Error).message, type: "error" })
+          }
+        }}
+      >
+        <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Paste a key from another device" aria-label="Restore a key" className="bg-background" />
+        <Button type="submit" variant="secondary" disabled={!value.trim()}>
+          Use it
+        </Button>
+      </form>
+    </Panel>
+  )
+}
+
+export default function AlertsPage() {
+  const profile = useNihility((s) => s.profile)
+  const status = useNihility((s) => s.status)
+  const adoptions = profile?.adoptions ?? []
+  return (
+    <>
+      <PageHeader title="Alerts" sentence="One message when a reason you hold ends or reads live again, and one daily note with where they all stand." />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <TelegramPanel />
+          <Panel title={`Followed reasons (${adoptions.length})`}>
+            {adoptions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing followed yet. Pick a reason on any holding.</p>
+            ) : (
+              <ul className="flex flex-col divide-y">
+                {adoptions.map((a) => (
+                  <li key={a.thesisId} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                    <a href={`/dashboard/reason/${a.thesisId}`} className="text-sm leading-snug font-medium hover:underline hover:underline-offset-4">
+                      {a.title}
+                    </a>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SideTag side={a.side} />
+                      {a.lastState === "ended" ? <EndTag reason={a.lastReason} at={a.lastEndAt} /> : <Tag>Live</Tag>}
+                      <span className="text-xs text-muted-foreground">Checked {a.checkedAt ? formatDay(a.checkedAt) : "not yet"}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Panel title="How it decides">
+            <ul className="flex list-disc flex-col gap-2 ps-4 text-sm text-muted-foreground">
+              <li>The end is Centaur's published verdict, never a guess of ours.</li>
+              <li>A short-term reason ending does not message someone whose own reason is long term.</li>
+              <li>Each event is sent once; a repeat delivery is ignored.</li>
+            </ul>
+          </Panel>
+          <Panel title="Feeds">
+            <dl className="flex flex-col gap-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">End notices from Centaur</dt>
+                <dd>{status ? (status.webhook.lastDelivery ? `last ${formatDay(status.webhook.lastDelivery)}` : status.webhook.secretSet ? "none received yet" : "not registered") : "–"}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Daily re-read</dt>
+                <dd>{status ? (status.dailyRun.lastRun ? `last ${formatDay(status.dailyRun.lastRun)}` : "not run yet") : "–"}</dd>
+              </div>
+            </dl>
+          </Panel>
+          <KeyPanel />
+        </div>
+      </div>
+    </>
+  )
+}
