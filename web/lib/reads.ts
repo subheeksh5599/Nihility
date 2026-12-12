@@ -1,0 +1,102 @@
+import "server-only"
+
+import { assetTheses, getAsset, thesisDetail, traderStats } from "./centaur/client"
+import type { Thesis } from "./centaur/types"
+import { liveCountingBySide, stillHoldingSplit, voicesPerMonth } from "./rules"
+import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
+
+export async function assetView(assetId: number): Promise<AssetView | null> {
+  const [asset, live, ended] = await Promise.all([getAsset(assetId), assetTheses(assetId), assetTheses(assetId, true)])
+  if (!asset) return null
+  return {
+    asset,
+    live: live.theses ?? [],
+    ended: (ended.theses ?? []).sort((a, b) => (b.end?.at ?? "").localeCompare(a.end?.at ?? "")),
+    asOfDay: live.generation?.asOfDay ?? null,
+  }
+}
+
+/** Live theses on an asset with their backer lists, used for the still-holding split. */
+async function liveCounting(assetId: number) {
+  const live = await assetTheses(assetId)
+  const details = await Promise.all(
+    (live.theses ?? []).filter((t) => t.side === "long" || t.side === "short").map((t) => thesisDetail(t.id).then((d) => ({ side: t.side, backers: d.backers.items })))
+  )
+  return liveCountingBySide(details)
+}
+
+export async function splitForAsset(assetId: number): Promise<SplitRow[]> {
+  const ended = await assetTheses(assetId, true)
+  const invalidated = (ended.theses ?? []).filter((t) => t.end?.reason === "invalidated" && (t.side === "long" || t.side === "short"))
+  if (!invalidated.length) return []
+  const counting = await liveCounting(assetId)
+  const rows = await Promise.all(
+    invalidated.map(async (t) => {
+      const d = await thesisDetail(t.id)
+      const split = stillHoldingSplit(t.side, d.backers.items, counting[t.side as "long" | "short"])
+      return { thesisId: t.id, title: t.title, side: t.side, endedAt: t.end?.at ?? null, ...split }
+    })
+  )
+  return rows.sort((a, b) => (b.endedAt ?? "").localeCompare(a.endedAt ?? ""))
+}
+
+export async function reasonView(thesisId: number): Promise<ReasonView> {
+  const detail = await thesisDetail(thesisId)
+  const thesis = detail.thesis
+  const assetId = thesis.assetId ?? null
+  const [asset, live, ended] = assetId
+    ? await Promise.all([getAsset(assetId), assetTheses(assetId), assetTheses(assetId, true)])
+    : [null, null, null]
+  const pool = new Map<number, Thesis>()
+  for (const t of [...(live?.theses ?? []), ...(ended?.theses ?? [])]) pool.set(t.id, t)
+  const counterparts = (thesis.debate?.counterpartIds ?? []).map((id) => pool.get(id)).filter((t): t is Thesis => Boolean(t))
+
+  const items = detail.backers.items
+  const ranked = [...items].sort((a, b) => b.weight - a.weight)
+  const stats = await traderStats(ranked.slice(0, 50).map((b) => b.traderId)).catch(() => [])
+  const byId = new Map(stats.map((s) => [s.traderId, s]))
+  const backers: BackerRow[] = ranked.map((b) => {
+    const s = byId.get(b.traderId)
+    const p30 = s?.summary?.timeBasedPerformances?.["30D"]
+    return {
+      traderId: b.traderId,
+      name: b.traderName,
+      handle: s?.source?.handle ?? null,
+      profileUrl: s?.source?.profileUrl ?? null,
+      counts: b.counts,
+      muted: b.muted,
+      holding: b.holding?.direction ?? null,
+      holdingSince: b.holding?.openedAt ?? null,
+      weight: b.weight,
+      reasonsTotal: b.reasonsTotal,
+      lastVoicedAt: b.lastVoicedAt,
+      winRate30d: p30?.winRatePercentage ?? null,
+      medianReturn30d: p30?.medianReturnPercentage ?? null,
+      positions30d: p30?.positionsCount ?? null,
+    }
+  })
+
+  let split = null
+  if (thesis.end?.reason === "invalidated" && (thesis.side === "long" || thesis.side === "short") && assetId) {
+    const counting = await liveCounting(assetId)
+    split = stillHoldingSplit(thesis.side, items, counting[thesis.side])
+  }
+  const tl = voicesPerMonth(items, thesisId)
+  const sideHeld = { long: 0, short: 0, none: 0 }
+  for (const b of items) sideHeld[b.holding?.direction ?? "none"] += 1
+
+  return {
+    thesis,
+    asset,
+    contextNote: detail.contextNote,
+    backers,
+    backersTotal: detail.backers.total,
+    backersReturned: detail.backers.returned,
+    counterparts,
+    timeline: tl.months,
+    timelineReturned: tl.returned,
+    timelineTotal: tl.total,
+    split,
+    sideHeld,
+  }
+}
