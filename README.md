@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-live-2ecc71)
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/unit%20tests-17%2F17%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/unit%20tests-22%2F22%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
@@ -50,6 +50,14 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
 | Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; a share only from 5 reasons up |
 | Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` (the repo is private) |
+| Early warning before an end | Live in the daily job | Telegram message when traders on a reason's side fall by a quarter (and by 2 or more) since the last read |
+| Price context | Live | price now, each side's average entry and open return, each backer's open return, from Centaur's open positions |
+| Explore | Live | `/dashboard/explore`: top live reasons, recently ended, where traders piled in this week, by market |
+| Follow a trader | Live | follow from backers or the scoreboard; their opens, adds, trims and closes arrive once a day |
+| Your own reason | Live | a note per holding with a date to look again; Telegram reminder on that date |
+| Import, settings, restore link, export, delete | Live | paste tickers or a broker CSV; digest daily, Mondays or off; a link that opens your list on another device; JSON download; delete everything |
+| Installable app | Live | web manifest; add to home screen opens the dashboard |
+| Email alerts, broker sync, earnings calendar | Not built | each needs a data source or account Nihility does not have |
 | Browser walk in Firefox | Passing | `python3 web/scripts/e2e_firefox.py`: landing links, add a holding, adopt, reload, reason, every page, Telegram offer |
 
 ## The 20-second pitch
@@ -111,7 +119,7 @@ npm install
 vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
 node --env-file=.env.local scripts/migrate.mjs
 npm run dev                    # http://localhost:3000, the landing at /, the app at /dashboard
-npm test                       # 17 unit tests: the split, timeline, alert rules, scoreboard, signatures, message escaping
+npm test                       # 22 unit tests: the split, timeline, alert rules, scoreboard, signatures, message escaping
 ```
 
 Server environment: `CENTAUR_API_KEY`, `DATABASE_URL` (Postgres), `CRON_SECRET`, `CENTAUR_WEBHOOK_SECRET`,
