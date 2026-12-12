@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+
 import { CheckIcon, CopyIcon, DownloadIcon, LinkIcon, Loader2Icon, SendIcon, Trash2Icon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
@@ -177,7 +179,9 @@ function FollowsPanel() {
         <ul className="flex flex-col divide-y">
           {follows.map((f) => (
             <li key={f.traderId} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-              <span className="text-sm font-medium">{f.traderName}</span>
+              <Link href={`/dashboard/trader/${f.traderId}`} className="text-sm font-medium hover:underline hover:underline-offset-4">
+                {f.traderName}
+              </Link>
               <Button size="icon-sm" variant="ghost" aria-label={`Unfollow ${f.traderName}`} onClick={() => unfollow(f.traderId).catch((e) => toast.add({ title: "Not changed", description: (e as Error).message, type: "error" }))}>
                 <XIcon />
               </Button>

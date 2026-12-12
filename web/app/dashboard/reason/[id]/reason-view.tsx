@@ -212,13 +212,9 @@ export function ReasonView() {
                   {r.backers.map((b) => (
                     <TableRow key={b.traderId}>
                       <TableCell className="max-w-[220px]">
-                        {b.profileUrl ? (
-                          <a href={b.profileUrl} target="_blank" rel="noreferrer noopener" className="truncate font-medium hover:underline hover:underline-offset-4">
-                            {b.name}
-                          </a>
-                        ) : (
-                          <span className="truncate font-medium">{b.name}</span>
-                        )}
+                        <Link href={`/dashboard/trader/${b.traderId}`} className="truncate font-medium hover:underline hover:underline-offset-4">
+                          {b.name}
+                        </Link>
                         {!b.counts && <span className="ms-2 text-xs text-muted-foreground">not counted</span>}
                         <FollowButton traderId={b.traderId} name={b.name} />
                       </TableCell>

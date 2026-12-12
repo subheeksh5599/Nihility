@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+
 import { FollowButton } from "@/components/dash/follow"
 import { ErrorNote, PageHeader, Panel, Rows } from "@/components/dash/bits"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -51,13 +53,9 @@ export default function ScoreboardPage() {
                   {view.data.rows.slice(0, 100).map((r) => (
                     <TableRow key={r.traderId}>
                       <TableCell className="max-w-[240px] truncate font-medium">
-                        {r.profileUrl ? (
-                          <a href={r.profileUrl} target="_blank" rel="noreferrer noopener" className="hover:underline hover:underline-offset-4">
-                            {r.name}
-                          </a>
-                        ) : (
-                          r.name
-                        )}
+                        <Link href={`/dashboard/trader/${r.traderId}`} className="hover:underline hover:underline-offset-4">
+                          {r.name}
+                        </Link>
                         <FollowButton traderId={r.traderId} name={r.name} />
                       </TableCell>
                       <TableCell className="num text-right">{r.ended}</TableCell>
