@@ -1,8 +1,8 @@
 import "server-only"
 
-import { thesisDetail } from "./centaur/client"
+import { assetsByIds, thesisDetail, traderEvents } from "./centaur/client"
 import { db } from "./db"
-import { endLabel, formatDay, horizonLabel, shouldAlert, statusChange } from "./rules"
+import { endLabel, formatDay, horizonLabel, shouldAlert, statusChange, weakening } from "./rules"
 import { botToken, esc, reasonLink, sendMessage } from "./telegram"
 
 type Row = Record<string, unknown>
@@ -96,16 +96,22 @@ export async function dailyCheck(limit = 300) {
   const sql = db()
   const day = new Date().toISOString().slice(0, 10)
   const theses = await sql`SELECT thesis_id, max(last_state) AS last_state FROM adoptions GROUP BY thesis_id ORDER BY min(checked_at) NULLS FIRST LIMIT ${limit}`
-  const summary = { checked: 0, ended: 0, reopened: 0, sent: 0, failed: 0, errors: 0 }
+  const summary = { checked: 0, ended: 0, reopened: 0, sent: 0, failed: 0, errors: 0, warnings: 0 }
   for (const row of theses as Row[]) {
     const thesisId = Number(row.thesis_id)
     try {
-      const d = await thesisDetail(thesisId, 1, 0)
+      const d = await thesisDetail(thesisId, 50, 0)
       const t = d.thesis
       summary.checked += 1
       const ended = Boolean(t.end)
-      await sql`INSERT INTO snapshots (thesis_id, day, state, status, importance, backer_count) VALUES (${thesisId}, ${day}, ${ended ? "ended" : "live"}, ${t.status}, ${t.importance}, ${t.backerCount})
-        ON CONFLICT (thesis_id, day) DO UPDATE SET state = EXCLUDED.state, status = EXCLUDED.status, importance = EXCLUDED.importance, backer_count = EXCLUDED.backer_count`
+      const onSide = t.side === "long" || t.side === "short" ? d.backers.items.filter((b) => b.holding?.direction === t.side).length : null
+      const prev = await sql`SELECT holders_on_side FROM snapshots WHERE thesis_id = ${thesisId} AND day < ${day} ORDER BY day DESC LIMIT 1`
+      await sql`INSERT INTO snapshots (thesis_id, day, state, status, importance, backer_count, holders_on_side) VALUES (${thesisId}, ${day}, ${ended ? "ended" : "live"}, ${t.status}, ${t.importance}, ${t.backerCount}, ${onSide})
+        ON CONFLICT (thesis_id, day) DO UPDATE SET state = EXCLUDED.state, status = EXCLUDED.status, importance = EXCLUDED.importance, backer_count = EXCLUDED.backer_count, holders_on_side = EXCLUDED.holders_on_side`
+      const before = prev.length ? (prev[0].holders_on_side as number | null) : null
+      if (!ended && onSide != null && weakening(before, onSide)) {
+        summary.warnings += await sendEarlyWarning({ thesisId, title: t.title, side: t.side, before: before!, now: onSide, day })
+      }
       const prevRows = await sql`SELECT DISTINCT last_state FROM adoptions WHERE thesis_id = ${thesisId}`
       for (const p of prevRows as Row[]) {
         const change = statusChange(p.last_state === "ended" ? "ended" : "live", ended)
@@ -138,11 +144,109 @@ export async function dailyCheck(limit = 300) {
   return summary
 }
 
-/** The daily digest: one message per linked chat listing its reasons. Sent only when there is something to list. */
+/** Sends once per profile per reason per day, to adopters who left early warnings on. */
+async function sendEarlyWarning(w: { thesisId: number; title: string; side: string; before: number; now: number; day: string }) {
+  if (!botToken()) return 0
+  const sql = db()
+  const eventId = `warn:${w.thesisId}:${w.day}`
+  const rows = await sql`SELECT a.profile_id, c.chat_id FROM adoptions a
+    JOIN telegram_chats c ON c.profile_id = a.profile_id
+    LEFT JOIN settings st ON st.profile_id = a.profile_id
+    LEFT JOIN notifications n ON n.event_id = ${eventId} AND n.profile_id = a.profile_id
+    WHERE a.thesis_id = ${w.thesisId} AND a.last_state = 'live' AND coalesce(st.early_warnings, true) AND n.event_id IS NULL`
+  let sent = 0
+  for (const r of rows as Row[]) {
+    try {
+      await sendMessage(
+        String(r.chat_id),
+        `<b>Early warning</b>\n\n<a href="${reasonLink(w.thesisId)}">${esc(w.title)}</a>\n\nTraders holding ${esc(w.side)} on this reason went from ${w.before} to ${w.now} since the last read. The reason is still live; Centaur has not ended it.`
+      )
+      await sql`INSERT INTO notifications (event_id, profile_id, ok) VALUES (${eventId}, ${r.profile_id as string}, true) ON CONFLICT DO NOTHING`
+      sent += 1
+    } catch (err) {
+      await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${eventId}, ${r.profile_id as string}, false, ${String((err as Error).message).slice(0, 300)}) ON CONFLICT DO NOTHING`
+    }
+  }
+  return sent
+}
+
+const MOVE: Record<string, string> = { open: "opened", add: "added to", reduce: "trimmed", close: "closed" }
+
+/** Opens, adds, trims and closes by followed traders since the last run, one message per chat. */
+export async function sendFollowedMoves() {
+  if (!botToken()) return { moves: 0, moveMessages: 0 }
+  const sql = db()
+  const traders = (await sql`SELECT DISTINCT f.trader_id, f.trader_name, tc.seen_until FROM follows f LEFT JOIN trader_cursor tc ON tc.trader_id = f.trader_id`) as Row[]
+  if (!traders.length) return { moves: 0, moveMessages: 0 }
+  const now = new Date().toISOString()
+  const dayAgo = new Date(Date.now() - 86400_000).toISOString()
+  const byTrader = new Map<number, { name: string; events: Awaited<ReturnType<typeof traderEvents>> }>()
+  for (let i = 0; i < traders.length; i += 20) {
+    const chunk = traders.slice(i, i + 20)
+    const since = chunk.map((t) => (t.seen_until ? new Date(t.seen_until as string).toISOString() : dayAgo)).sort()[0]
+    const events = await traderEvents(chunk.map((t) => Number(t.trader_id)), since)
+    for (const t of chunk) {
+      const from = t.seen_until ? new Date(t.seen_until as string).toISOString() : dayAgo
+      byTrader.set(Number(t.trader_id), { name: String(t.trader_name), events: events.filter((e) => e.traderId === Number(t.trader_id) && e.timeOfEvent > from && MOVE[e.type]) })
+    }
+  }
+  for (const t of traders) await sql`INSERT INTO trader_cursor (trader_id, seen_until) VALUES (${Number(t.trader_id)}, ${now}) ON CONFLICT (trader_id) DO UPDATE SET seen_until = EXCLUDED.seen_until`
+  const all = [...byTrader.values()].flatMap((v) => v.events)
+  if (!all.length) return { moves: 0, moveMessages: 0 }
+  const names = new Map((await assetsByIds(all.map((e) => e.assetId))).map((a) => [a.id, a.symbol]))
+  const chats = (await sql`SELECT f.profile_id, c.chat_id, array_agg(f.trader_id) AS ids FROM follows f
+    JOIN telegram_chats c ON c.profile_id = f.profile_id LEFT JOIN settings st ON st.profile_id = f.profile_id
+    WHERE coalesce(st.follow_moves, true) GROUP BY f.profile_id, c.chat_id`) as Row[]
+  let moveMessages = 0
+  for (const c of chats) {
+    const lines: string[] = []
+    for (const id of c.ids as number[]) {
+      const t = byTrader.get(Number(id))
+      for (const e of t?.events ?? []) {
+        lines.push(`• ${esc(t!.name)} ${MOVE[e.type]} a ${e.direction ?? ""} on ${esc(names.get(e.assetId) ?? `asset ${e.assetId}`)}${e.price != null ? ` at ${e.price}` : ""}, ${formatDay(e.timeOfEvent)}`)
+      }
+    }
+    if (!lines.length) continue
+    try {
+      await sendMessage(String(c.chat_id), [`<b>Moves by traders you follow</b>`, ``, ...lines.slice(0, 30)].join("\n"))
+      moveMessages += 1
+    } catch {
+      /* counted by absence */
+    }
+  }
+  return { moves: all.length, moveMessages }
+}
+
+/** A reminder on the day a holder asked to look at their own reason again. */
+export async function sendNoteReminders() {
+  if (!botToken()) return { reminders: 0 }
+  const sql = db()
+  const today = new Date().toISOString().slice(0, 10)
+  const due = (await sql`SELECT n.profile_id, n.asset_id, n.body, h.name, c.chat_id FROM notes n
+    JOIN telegram_chats c ON c.profile_id = n.profile_id
+    JOIN holdings h ON h.profile_id = n.profile_id AND h.asset_id = n.asset_id
+    WHERE n.review_on <= ${today} AND (n.reminded_on IS NULL OR n.reminded_on < n.review_on)`) as Row[]
+  let reminders = 0
+  for (const n of due) {
+    try {
+      await sendMessage(String(n.chat_id), `<b>Look again: ${esc(String(n.name))}</b>\n\nYou wrote:\n<i>${esc(String(n.body).slice(0, 1500))}</i>\n\nIs it still true? <a href="${process.env.NIHILITY_SITE_URL ?? ""}/dashboard/asset/${n.asset_id}">Open ${esc(String(n.name))}</a>`)
+      await sql`UPDATE notes SET reminded_on = ${today} WHERE profile_id = ${n.profile_id as string} AND asset_id = ${Number(n.asset_id)}`
+      reminders += 1
+    } catch {
+      /* retried tomorrow */
+    }
+  }
+  return { reminders }
+}
+
+/** The digest: one message per linked chat listing its reasons, daily or on Mondays as each holder chose. */
 export async function sendDigests() {
   if (!botToken()) return { digests: 0, digestFailed: 0 }
   const sql = db()
-  const chats = await sql`SELECT c.profile_id, c.chat_id FROM telegram_chats c WHERE EXISTS (SELECT 1 FROM adoptions a WHERE a.profile_id = c.profile_id)`
+  const monday = new Date().getUTCDay() === 1
+  const chats = await sql`SELECT c.profile_id, c.chat_id FROM telegram_chats c LEFT JOIN settings st ON st.profile_id = c.profile_id
+    WHERE EXISTS (SELECT 1 FROM adoptions a WHERE a.profile_id = c.profile_id)
+      AND (coalesce(st.digest, 'daily') = 'daily' OR (st.digest = 'weekly' AND ${monday}))`
   let digests = 0
   let digestFailed = 0
   for (const c of chats as Row[]) {
