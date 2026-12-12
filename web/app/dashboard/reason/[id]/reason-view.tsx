@@ -1,6 +1,8 @@
 "use client"
 
+import { CheckIcon, LinkIcon } from "lucide-react"
 import Link from "next/link"
+import { useState } from "react"
 import { useParams } from "next/navigation"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
@@ -23,7 +25,31 @@ function monthLabel(m: string) {
 const pct = (v: number | null) => (v == null ? "–" : `${v.toFixed(0)}%`)
 const ret = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}%`)
 
-export default function ReasonPage() {
+function Share({ title }: { title: string }) {
+  const [copied, setCopied] = useState(false)
+  const url = typeof window === "undefined" ? "" : window.location.href.split("#")[0]
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          await navigator.clipboard.writeText(url)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
+        }}
+      >
+        {copied ? <CheckIcon /> : <LinkIcon />}
+        {copied ? "Link copied" : "Copy link"}
+      </Button>
+      <Button variant="outline" size="sm" nativeButton={false} render={<a href={`https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer noopener" />}>
+        Post on X
+      </Button>
+    </div>
+  )
+}
+
+export function ReasonView() {
   const { id } = useParams<{ id: string }>()
   const view = useRead<ReasonView>(`/api/reasons/${id}`)
   const held = useNihility((s) => (view.state === "ready" ? (s.profile?.holdings.some((h) => h.assetId === view.data.asset?.id) ?? false) : false))
@@ -51,6 +77,7 @@ export default function ReasonPage() {
         </div>
         <h1 className="max-w-[40ch] text-2xl leading-tight font-medium tracking-tight md:text-3xl">{t.title}</h1>
         <p className="max-w-[72ch] text-muted-foreground">{t.statement}</p>
+        <Share title={t.title} />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
