@@ -1,6 +1,6 @@
 import "server-only"
 
-import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderStats } from "./centaur/client"
+import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderStats, trending } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
 import { liveCountingBySide, priceSummary, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
@@ -145,5 +145,18 @@ export async function explore(state: "live" | "ended", assetClass?: string) {
     .map((t) => {
       const a = byId.get(t.assetId)
       return { ...t, asset: a ? { id: a.id, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl } : null }
+    })
+}
+
+/** Where traders piled in this week: net new traders per asset and side, with the open return. */
+export async function moving() {
+  const rows = await trending(7)
+  const assets = await assetsByIds(rows.map((r) => r.assetId))
+  const byId = new Map(assets.map((a) => [a.id, a]))
+  return rows
+    .filter((r) => byId.has(r.assetId))
+    .map((r) => {
+      const a = byId.get(r.assetId)!
+      return { assetId: r.assetId, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl, direction: r.direction, traders: r.traderCount, delta: r.delta, openReturn: r.openReturnPercent }
     })
 }
