@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/toast"
 import { api, useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
 import { formatDay, horizonLabel, rankReasons } from "@/lib/rules"
-import type { AssetView } from "@/lib/view-types"
+import type { ReasonView, AssetView } from "@/lib/view-types"
 
 interface Found {
   id: number
@@ -242,6 +242,22 @@ function OwnNote({ assetId }: { assetId: number }) {
   )
 }
 
+function StillHolding({ thesisId }: { thesisId: number }) {
+  const r = useRead<ReasonView>(`/api/reasons/${thesisId}`)
+  if (r.state !== "ready") return null
+  const { thesis, sideHeld, backersTotal } = r.data
+  if (thesis.side !== "long" && thesis.side !== "short") return null
+  const on = sideHeld[thesis.side]
+  const seen = sideHeld.long + sideHeld.short + sideHeld.none
+  const share = seen ? on / seen : 0
+  return (
+    <span className={`text-xs ${share < 0.5 ? "text-short" : "text-muted-foreground"}`}>
+      <span className="num">{on}</span> of <span className="num">{seen}</span> backers{backersTotal > seen ? " shown" : ""} still hold {thesis.side}
+      {share < 0.5 ? ", fewer than half" : ""}
+    </span>
+  )
+}
+
 function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string; logoUrl: string | null } }) {
   const view = useRead<AssetView>(`/api/assets/${h.assetId}`)
   const adoptions = useNihility((s) => s.profile?.adoptions)
@@ -292,6 +308,11 @@ function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string;
                 {a.title}
               </Link>
               {a.lastState === "ended" ? <EndTag reason={a.lastReason} at={a.lastEndAt} /> : <Tag>Live</Tag>}
+              {a.lastState !== "ended" && (
+                <div className="basis-full">
+                  <StillHolding thesisId={a.thesisId} />
+                </div>
+              )}
             </div>
           ))}
         </div>
