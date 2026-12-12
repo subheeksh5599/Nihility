@@ -259,3 +259,26 @@ export const TRACKS: Record<string, { assetId: number; tracks: string }> = {
 export function trackedBy(ticker: string) {
   return TRACKS[ticker.trim().replace(/^\$/, "").toUpperCase()] ?? null
 }
+
+export type ScoreSort = "ended" | "least-wrong" | "most-wrong" | "played-out"
+
+/**
+ * Scoreboard view controls: a name search, a floor on ended reasons and a sort.
+ * "least-wrong" and "most-wrong" rank only traders with a share (at least the minimum sample);
+ * the rest follow, by ended count.
+ */
+export function viewScoreboard<R extends { name: string; ended: number; invalidated: number; played_out: number; target_hit: number; wrongShare: number | null }>(
+  rows: R[],
+  opts: { q?: string; minEnded?: number; sort?: ScoreSort }
+): R[] {
+  const q = opts.q?.trim().toLowerCase() ?? ""
+  const kept = rows.filter((r) => r.ended >= (opts.minEnded ?? 1) && (!q || r.name.toLowerCase().includes(q)))
+  const byEnded = (a: R, b: R) => b.ended - a.ended || a.name.localeCompare(b.name)
+  const sort = opts.sort ?? "ended"
+  if (sort === "ended") return [...kept].sort(byEnded)
+  if (sort === "played-out") return [...kept].sort((a, b) => b.played_out + b.target_hit - (a.played_out + a.target_hit) || byEnded(a, b))
+  const scored = kept.filter((r) => r.wrongShare != null)
+  const rest = kept.filter((r) => r.wrongShare == null).sort(byEnded)
+  const dir = sort === "least-wrong" ? 1 : -1
+  return [...scored.sort((a, b) => dir * (a.wrongShare! - b.wrongShare!) || byEnded(a, b)), ...rest]
+}

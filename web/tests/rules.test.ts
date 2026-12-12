@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, parseTickers, priceSummary, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { formatDay, horizonLabel, parseTickers, priceSummary, TRACKS, trackedBy, viewScoreboard, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -153,5 +153,41 @@ describe("price summary and early warnings", () => {
     expect(weakening(8, 7)).toBe(false)
     expect(weakening(3, 2)).toBe(false)
     expect(weakening(null, 0)).toBe(false)
+  })
+})
+
+describe("scoreboard view controls", () => {
+  const row = (name: string, ended: number, invalidated: number, played_out = 0, target_hit = 0) => ({
+    name, ended, invalidated, played_out, target_hit, expired: ended - invalidated - played_out - target_hit, wrongShare: ended >= 5 ? invalidated / ended : null,
+  })
+  const rows = [row("Ann", 10, 1, 6), row("Bo", 6, 5, 1), row("Cy", 3, 0, 3), row("Di", 8, 4, 2, 2)]
+  it("sorts by ended reasons by default", () => {
+    expect(viewScoreboard(rows, {}).map((r) => r.name)).toEqual(["Ann", "Di", "Bo", "Cy"])
+  })
+  it("ranks least and most often proven wrong, unscored traders last", () => {
+    expect(viewScoreboard(rows, { sort: "least-wrong" }).map((r) => r.name)).toEqual(["Ann", "Di", "Bo", "Cy"])
+    expect(viewScoreboard(rows, { sort: "most-wrong" }).map((r) => r.name)).toEqual(["Bo", "Di", "Ann", "Cy"])
+  })
+  it("ranks by played out plus target hit", () => {
+    expect(viewScoreboard(rows, { sort: "played-out" }).map((r) => r.name)).toEqual(["Ann", "Di", "Cy", "Bo"])
+  })
+  it("filters by a floor on ended reasons and by name", () => {
+    expect(viewScoreboard(rows, { minEnded: 5 }).map((r) => r.name)).toEqual(["Ann", "Di", "Bo"])
+    expect(viewScoreboard(rows, { q: "zz" }).map((r) => r.name)).toEqual([])
+    expect(viewScoreboard(rows, { q: "di" }).map((r) => r.name)).toEqual(["Di"])
+  })
+})
+
+describe("fund tickers", () => {
+  it("reads VOO, $spy and gbtc as the asset they track, and nothing for a plain stock", () => {
+    expect(trackedBy("VOO")).toEqual({ assetId: 839, tracks: "S&P 500" })
+    expect(trackedBy("$spy")?.assetId).toBe(839)
+    expect(trackedBy(" gbtc ")?.tracks).toBe("bitcoin")
+    expect(trackedBy("NVDA")).toBeNull()
+  })
+  it("maps each tracked asset to one name", () => {
+    const names = new Map<number, Set<string>>()
+    for (const t of Object.values(TRACKS)) names.set(t.assetId, (names.get(t.assetId) ?? new Set()).add(t.tracks))
+    for (const [, n] of names) expect(n.size).toBe(1)
   })
 })
