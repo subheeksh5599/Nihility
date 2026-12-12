@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { formatDay, horizonLabel, rankReasons, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -89,5 +89,16 @@ describe("telegram text is escaped", () => {
     expect(m).toContain("Proven wrong")
     expect(m).toContain("Ended as of 8 Dec 2026")
     expect(m).toContain("/dashboard/reason/5792")
+  })
+})
+
+describe("display order", () => {
+  it("puts real claims by weight first and the chart-readings bucket last", () => {
+    const out = rankReasons([
+      { id: 1, kind: "technical", importance: 900 },
+      { id: 2, kind: "standard", importance: 10 },
+      { id: 3, kind: "standard", importance: 50 },
+    ])
+    expect(out.map((t) => t.id)).toEqual([3, 2, 1])
   })
 })
