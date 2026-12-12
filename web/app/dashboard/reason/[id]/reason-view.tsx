@@ -49,6 +49,49 @@ function Share({ title }: { title: string }) {
   )
 }
 
+interface Snapshot {
+  day: string
+  state: string
+  backers: number
+  importance: number
+}
+
+function Snapshots({ id }: { id: string }) {
+  const snaps = useRead<Snapshot[]>(`/api/reasons/${id}/snapshots`)
+  if (snaps.state !== "ready" || snaps.data.length === 0) return null
+  return (
+    <Panel title="Daily record since followed">
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Day</TableHead>
+              <TableHead>State</TableHead>
+              <TableHead className="text-right">Backers</TableHead>
+              <TableHead className="text-right">Change</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {snaps.data
+              .map((s, i, all) => ({ ...s, change: i ? s.backers - all[i - 1].backers : null }))
+              .reverse()
+              .slice(0, 30)
+              .map((s) => (
+                <TableRow key={s.day}>
+                  <TableCell className="num">{formatDay(s.day)}</TableCell>
+                  <TableCell>{s.state === "ended" ? "Ended" : "Live"}</TableCell>
+                  <TableCell className="num text-right">{s.backers}</TableCell>
+                  <TableCell className="num text-right text-muted-foreground">{s.change == null ? "–" : s.change > 0 ? `+${s.change}` : s.change < 0 ? `−${Math.abs(s.change)}` : "0"}</TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+      <span className="text-xs text-muted-foreground">Recorded once a day by Nihility's own read, for reasons someone follows.</span>
+    </Panel>
+  )
+}
+
 export function ReasonView() {
   const { id } = useParams<{ id: string }>()
   const view = useRead<ReasonView>(`/api/reasons/${id}`)
@@ -148,6 +191,8 @@ export function ReasonView() {
               At least: rebuilt from {r.timelineReturned} post dates returned of {r.timelineTotal} reasons these backers gave.
             </span>
           </Panel>
+
+          <Snapshots id={id} />
 
           <Panel title={`Backers (${r.backersTotal})`}>
             <div className="overflow-x-auto">
