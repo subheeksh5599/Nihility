@@ -1,6 +1,6 @@
 import "server-only"
 
-import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderStats, trending } from "./centaur/client"
+import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderOpenPositions, traderRecentEvents, traderStats, trending } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
 import { liveCountingBySide, priceSummary, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
@@ -159,4 +159,28 @@ export async function moving() {
       const a = byId.get(r.assetId)!
       return { assetId: r.assetId, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl, direction: r.direction, traders: r.traderCount, delta: r.delta, openReturn: r.openReturnPercent }
     })
+}
+
+/** One trader: 1, 7 and 30 day record, open positions with entries and returns, and the last 30 days of moves. */
+export async function traderView(traderId: number) {
+  const [stats, open, events] = await Promise.all([traderStats([traderId]), traderOpenPositions(traderId), traderRecentEvents(traderId)])
+  const s = stats[0]
+  if (!s) return null
+  const assets = await assetsByIds([...open.map((o) => o.assetId), ...events.map((e) => e.assetId)])
+  const byId = new Map(assets.map((a) => [a.id, { id: a.id, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl }]))
+  const perf = s.summary?.timeBasedPerformances
+  const window = (k: "1D" | "7D" | "30D") => ({ winRate: perf?.[k]?.winRatePercentage ?? null, median: perf?.[k]?.medianReturnPercentage ?? null, positions: perf?.[k]?.positionsCount ?? 0 })
+  return {
+    traderId,
+    name: s.source?.displayName ?? `Trader ${traderId}`,
+    handle: s.source?.handle ?? null,
+    platform: s.source?.platform ?? null,
+    profileUrl: s.source?.profileUrl ?? null,
+    avatarUrl: s.source?.avatarUrl ?? null,
+    windows: { d1: window("1D"), d7: window("7D"), d30: window("30D") },
+    open: open
+      .map((o) => ({ id: o.id, asset: byId.get(o.assetId) ?? null, direction: o.direction, openAt: o.openAt, openPrice: o.openPrice, currentPrice: o.currentPrice, ret: o.currentReturnPercentage, quote: o.quoteSymbol }))
+      .sort((a, b) => b.openAt.localeCompare(a.openAt)),
+    moves: events.slice(0, 40).map((e) => ({ id: e.id, type: e.type, direction: e.direction, price: e.price, quote: e.quoteSymbol, at: e.timeOfEvent, asset: byId.get(e.assetId) ?? null })),
+  }
 }
