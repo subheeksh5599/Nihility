@@ -4,8 +4,10 @@
 
 ### Is the reason you own it still true?
 
-![Status](https://img.shields.io/badge/status-design%20stage-f59e0b)
+[![Live](https://img.shields.io/badge/live-nihility--app.vercel.app-14151a)](https://nihility-app.vercel.app)
+![Status](https://img.shields.io/badge/status-live%2C%20alerts%20pending%20bot-2563eb)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/unit%20tests-16%2F16%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
@@ -16,9 +18,10 @@
 
 </div>
 
-> **Status: design stage.** The product is not built yet. What exists today is the design and four
-> read-only checks against the live Centaur API that prove the data it needs is there. Every row
-> below says which is which.
+> **Status: live at [nihility-app.vercel.app](https://nihility-app.vercel.app).** Holdings, reason
+> cards, adopting a reason, the ended view with the still-holding split, the public record, the
+> Centaur end webhook and the daily re-read all run on live data. Telegram messages are built but
+> wait for the bot token; until then the Alerts page says so. Every row below says which is which.
 
 Type what you own. Nihility shows the reasons traders with real money in give for holding it or
 betting against it: what must be true, what would prove it wrong, how many back it and who is still
@@ -33,13 +36,17 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Live reasons for common holdings | Checked | 12 of 12 tested holdings have live reasons ([test 1](experiments/README.md)) |
-| Fields for the reason card (`wrongIf`, `debate`, backers, `holding`) | Checked | [test 2](experiments/README.md) |
-| "Proven wrong, still holding" split | Checked | 29 invalidated reasons, 248 backers: 120 still hold, 43 with no live reason left ([test 3](experiments/README.md)) |
-| Timeline from before launch | Checked | rebuilt from reason post dates back to September ([test 4](experiments/README.md)) |
-| Web app | Not built | [build plan](docs/BUILD.md) |
-| Alerts (webhooks, Telegram, digest) | Not built | `thesis.ended` delivery is a day-one check in [design](docs/DESIGN.md#6-open-day-one-checks) |
-| Hosted deployment | None yet | — |
+| Landing | Live | [nihility-app.vercel.app](https://nihility-app.vercel.app) |
+| Holdings: search, add, top live reason per holding | Live | `/dashboard`, reads `GET /v2/assets` and `/v2/assets/{id}/theses` through the server |
+| Reason card: must be true, proven wrong if, time frame, backers with 30-day record, the other side, timeline | Live | `/dashboard/reason/{id}` |
+| "This is why I hold" | Live | saved server-side under a hashed browser key; survives reloads and other devices with the key |
+| Ended view and the still-holding split | Live | for Bitcoin on 12 Dec 2026 the app shows 10 invalidated reasons, 61 still holding, 22 with no live reason; `experiments/centaur.py` gives the same 10 / 61 / 22 |
+| Centaur `thesis.ended` webhook | Live | endpoint registered; Centaur's signed test delivery was accepted on 12 Dec 2026; signatures checked against the published test vectors (`web/tests/signature.test.ts`) |
+| Daily re-read (catches ends and reopens) | Live | Vercel Cron at 06:30 UTC; a forced reopen was detected on the production database and then removed |
+| Public record | Live | `/dashboard/record`; fills as ends arrive |
+| Telegram alerts and digest | Built, waiting for the bot token | `web/scripts/connect-telegram.sh` switches it on in one step |
+| Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
+| Share cards, reason scoreboard | Not built | [build plan](docs/BUILD.md) steps 8 and 9 |
 
 ## The 20-second pitch
 
@@ -62,9 +69,10 @@ reason left.
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [▶ Run the day-one checks](#-run-the-day-one-checks)
+- [Run the app](#run-the-app)
 - [What Nihility is NOT](#what-nihility-is-not)
 - [The problem](#the-problem)
-- [What it will do](#what-it-will-do)
+- [What it does](#what-it-does)
 - [Without Centaur, there is no Nihility](#without-centaur-there-is-no-nihility)
 - [How a verdict is decided](#how-a-verdict-is-decided)
 - [Architecture](#architecture)
@@ -91,6 +99,20 @@ Ran 4 tests in 100.941s
 OK
 ```
 
+## Run the app
+
+```bash
+cd web
+npm install
+vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
+node --env-file=.env.local scripts/migrate.mjs
+npm run dev                    # http://localhost:3000, the landing at /, the app at /dashboard
+npm test                       # 16 unit tests: the split, timeline, alert rules, signatures, message escaping
+```
+
+Server environment: `CENTAUR_API_KEY`, `DATABASE_URL` (Postgres), `CRON_SECRET`, `CENTAUR_WEBHOOK_SECRET`,
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NIHILITY_SITE_URL`. None of them reach the browser.
+
 ## What Nihility is NOT
 
 - **Not a journal.** You do not write anything. Thesis journals and monitors already exist; they all
@@ -109,7 +131,7 @@ whether the fact still holds are the traders with money on it, and they state th
 public every day. Nobody connects those reasons to the person holding the same asset, and nobody
 keeps score of which reasons survive.
 
-## What it will do
+## What it does
 
 - **Reason cards** — per holding: title, what must be true, what would prove it wrong, time frame,
   backers, how many still hold, their record.
@@ -182,18 +204,18 @@ flowchart TB
 ```
 
 The browser only talks to the Nihility server; the server alone holds the API key and the webhook
-secret. Planned, not built.
+secret. Built: Next.js on Vercel (`web/`), Postgres for adoptions, events and snapshots, Vercel Cron for the daily read.
 
 ## Attack → answer
 
 | Abuse or failure | Answer | Test |
 |---|---|---|
-| A post carries HTML or prompt text | escaped on render, never passed to a model | planned |
-| Forged webhook delivery | `Centaur-Signature` verified; unsigned or stale dropped | planned |
-| Replayed delivery | deduplicated on event `id` | planned |
-| A reason reopens after an alert | follow-up message; both events in the public record | planned |
+| A post carries HTML or prompt text | rendered as React text; escaped in Telegram HTML; never passed to a model | `web/tests/rules.test.ts` |
+| Forged webhook delivery | `Centaur-Signature` verified on the raw body; unsigned or stale dropped | `web/tests/signature.test.ts` |
+| Replayed delivery | deduplicated on event `id` (primary key) | `events` table, `ON CONFLICT DO NOTHING` |
+| A reason reopens after an alert | the daily re-read sends a follow-up; both events stay in the record | `web/lib/alerts.ts` |
 | "Still holding" read as "holding because of it" | the three-way split; headline uses `no_live_reason` | `test_3_still_holding_after_invalidation_is_split_honestly` |
-| API key reaches the browser | server-only routes; `.env` gitignored | planned |
+| API key reaches the browser | `server-only` modules; the browser calls `/api/*` only | `web/lib/centaur/client.ts` |
 
 ## Limitations
 
