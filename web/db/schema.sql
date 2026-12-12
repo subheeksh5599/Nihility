@@ -85,3 +85,38 @@ CREATE TABLE IF NOT EXISTS runs (
   started_at  timestamptz NOT NULL DEFAULT now(),
   summary     jsonb
 );
+
+-- v2: early warnings, settings, own notes, followed traders
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS holders_on_side integer;
+
+CREATE TABLE IF NOT EXISTS settings (
+  profile_id     text PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  digest         text NOT NULL DEFAULT 'daily',   -- daily | weekly | off
+  early_warnings boolean NOT NULL DEFAULT true,
+  follow_moves   boolean NOT NULL DEFAULT true,
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+  profile_id  text NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  asset_id    integer NOT NULL,
+  body        text NOT NULL,
+  review_on   date,
+  reminded_on date,
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (profile_id, asset_id)
+);
+
+CREATE TABLE IF NOT EXISTS follows (
+  profile_id   text NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  trader_id    integer NOT NULL,
+  trader_name  text NOT NULL,
+  followed_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (profile_id, trader_id)
+);
+CREATE INDEX IF NOT EXISTS follows_trader ON follows (trader_id);
+
+CREATE TABLE IF NOT EXISTS trader_cursor (
+  trader_id   integer PRIMARY KEY,
+  seen_until  timestamptz NOT NULL
+);
