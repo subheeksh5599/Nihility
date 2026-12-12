@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { formatDay, horizonLabel, parseTickers, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -119,5 +119,18 @@ describe("reason scoreboard", () => {
     )
     expect(rows[0]).toMatchObject({ traderId: 1, ended: 5, invalidated: 2, played_out: 1, expired: 1, target_hit: 1, wrongShare: 0.4 })
     expect(rows[1]).toMatchObject({ traderId: 2, ended: 1, invalidated: 1, wrongShare: null })
+  })
+})
+
+describe("ticker import", () => {
+  it("reads a plain list with $ signs, duplicates and mixed separators", () => {
+    expect(parseTickers("$btc, nvda; AAPL\naapl  tsla")).toEqual(["BTC", "NVDA", "AAPL", "TSLA"])
+  })
+  it("reads the symbol column of a broker CSV", () => {
+    expect(parseTickers('Account,Symbol,Quantity\n"X1","NVDA",10\n"X1","VOO",3')).toEqual(["NVDA", "VOO"])
+  })
+  it("drops junk and caps the count", () => {
+    expect(parseTickers("this-is-way-too-long-for-a-ticker ok", 5)).toEqual(["OK"])
+    expect(parseTickers("A B C D E F", 3)).toEqual(["A", "B", "C"])
   })
 })

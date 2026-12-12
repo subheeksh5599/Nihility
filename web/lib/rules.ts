@@ -164,3 +164,33 @@ export function tallyScoreboard(ended: { reason: string; backers: { traderId: nu
     .map((r) => ({ ...r, wrongShare: r.ended >= min ? r.invalidated / r.ended : null }))
     .sort((a, b) => b.ended - a.ended || a.invalidated - b.invalidated || a.name.localeCompare(b.name))
 }
+
+/**
+ * Tickers from pasted text: a comma/space/newline list, or a broker CSV export
+ * (first column named symbol/ticker/instrument, or the first column if no header matches).
+ * Uppercased, deduplicated, at most `max`.
+ */
+export function parseTickers(text: string, max = 30): string[] {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  let out: string[] = []
+  const looksCsv = lines.length > 1 && lines[0].includes(",") && /[a-z]/i.test(lines[0]) && lines.slice(1).every((l) => l.includes(","))
+  if (looksCsv) {
+    const head = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase())
+    let col = head.findIndex((h) => ["symbol", "ticker", "instrument", "asset", "code"].includes(h))
+    const hasHeader = col >= 0
+    if (col < 0) col = 0
+    out = lines.slice(hasHeader ? 1 : 0).map((l) => (l.split(",")[col] ?? "").trim().replace(/^"|"$/g, ""))
+  } else {
+    out = text.split(/[\s,;]+/)
+  }
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of out) {
+    const t = raw.replace(/^\$/, "").toUpperCase()
+    if (!/^[A-Z0-9.&-]{1,12}$/.test(t) || seen.has(t)) continue
+    seen.add(t)
+    result.push(t)
+    if (result.length >= max) break
+  }
+  return result
+}
