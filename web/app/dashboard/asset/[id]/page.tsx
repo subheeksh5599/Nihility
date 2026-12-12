@@ -28,7 +28,7 @@ export default function AssetPage() {
   if (view.state === "loading") return <Rows n={4} />
   if (view.state === "error") return <ErrorNote message={view.message} />
 
-  const { asset, live, ended, asOfDay } = view.data
+  const { asset, live, ended, asOfDay, positioning: pos } = view.data
   const list = (tab === "live" ? rankReasons(live) : ended).filter((t) => side === "all" || t.side === side || t.side === "both")
 
   return (
@@ -62,6 +62,27 @@ export default function AssetPage() {
           </Button>
         )}
       </div>
+
+      {pos && (
+        <section className="flex flex-col gap-3 rounded-xl border bg-card p-5" aria-label="Open positions now">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-medium">Open positions now</h2>
+            <span className="text-xs text-muted-foreground">{pos.distinctHoldersCount} traders hold it, as of {formatDay(pos.dataComputedAt)}</span>
+          </div>
+          <div className="flex h-2.5 w-full overflow-hidden rounded-md bg-muted" role="img" aria-label={`${pos.openLongPositionsCount} long, ${pos.openShortPositionsCount} short`}>
+            <span className="h-full bg-long" style={{ width: `${pos.longPercentage}%` }} />
+            <span className="h-full bg-short" style={{ width: `${pos.shortPercentage}%` }} />
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-long">
+              <span className="num">{pos.openLongPositionsCount}</span> long, <span className="num">{Math.round(pos.longPercentage)}%</span>
+            </span>
+            <span className="text-short">
+              <span className="num">{pos.openShortPositionsCount}</span> short, <span className="num">{Math.round(pos.shortPercentage)}%</span>
+            </span>
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "live" | "ended")}>
