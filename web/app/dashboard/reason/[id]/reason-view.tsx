@@ -201,6 +201,7 @@ export function ReasonView() {
                   <TableRow>
                     <TableHead>Trader</TableHead>
                     <TableHead>Holding now</TableHead>
+                    <TableHead className="text-right">Open return</TableHead>
                     <TableHead className="text-right">30-day win rate</TableHead>
                     <TableHead className="text-right">30-day median</TableHead>
                     <TableHead className="text-right">Last voiced</TableHead>
@@ -220,6 +221,7 @@ export function ReasonView() {
                         {!b.counts && <span className="ms-2 text-xs text-muted-foreground">not counted</span>}
                       </TableCell>
                       <TableCell>{b.holding ? <SideTag side={b.holding} /> : <span className="text-sm text-muted-foreground">No position</span>}</TableCell>
+                      <TableCell className={`num text-right ${b.openReturn == null ? "text-muted-foreground" : b.openReturn >= 0 ? "text-long" : "text-short"}`}>{ret(b.openReturn)}</TableCell>
                       <TableCell className="num text-right">{pct(b.winRate30d)}</TableCell>
                       <TableCell className="num text-right">{ret(b.medianReturn30d)}</TableCell>
                       <TableCell className="num text-right text-muted-foreground">{formatDay(b.lastVoicedAt)}</TableCell>

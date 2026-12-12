@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import { useState } from "react"
 
 import { AssetLogo, ErrorNote, PageHeader, ReasonCard, Rows } from "@/components/dash/bits"
+import { PricePanel } from "@/components/dash/price"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
@@ -28,7 +29,7 @@ export default function AssetPage() {
   if (view.state === "loading") return <Rows n={4} />
   if (view.state === "error") return <ErrorNote message={view.message} />
 
-  const { asset, live, ended, asOfDay, positioning: pos } = view.data
+  const { asset, live, ended, asOfDay, positioning: pos, price } = view.data
   const list = (tab === "live" ? rankReasons(live) : ended).filter((t) => side === "all" || t.side === side || t.side === "both")
 
   return (
@@ -62,6 +63,8 @@ export default function AssetPage() {
           </Button>
         )}
       </div>
+
+      {price && <PricePanel price={price} />}
 
       {pos && (
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-5" aria-label="Open positions now">

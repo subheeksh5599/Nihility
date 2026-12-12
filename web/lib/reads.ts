@@ -1,15 +1,22 @@
 import "server-only"
 
-import { assetsByIds, assetTheses, getAsset, positioning, thesisDetail, topTheses, traderStats } from "./centaur/client"
+import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderStats } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
-import { liveCountingBySide, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
+import { liveCountingBySide, priceSummary, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
 
 export async function assetView(assetId: number): Promise<AssetView | null> {
-  const [asset, live, ended, pos] = await Promise.all([getAsset(assetId), assetTheses(assetId), assetTheses(assetId, true), positioning([assetId]).catch(() => [])])
+  const [asset, live, ended, pos, open] = await Promise.all([
+    getAsset(assetId),
+    assetTheses(assetId),
+    assetTheses(assetId, true),
+    positioning([assetId]).catch(() => []),
+    openPositions(assetId).catch(() => []),
+  ])
   if (!asset) return null
   return {
     asset,
+    price: open.length ? priceSummary(open) : null,
     positioning: pos[0] ?? null,
     live: live.theses ?? [],
     ended: (ended.theses ?? []).sort((a, b) => (b.end?.at ?? "").localeCompare(a.end?.at ?? "")),
@@ -54,7 +61,11 @@ export async function reasonView(thesisId: number): Promise<ReasonView> {
 
   const items = detail.backers.items
   const ranked = [...items].sort((a, b) => b.weight - a.weight)
-  const stats = await traderStats(ranked.slice(0, 50).map((b) => b.traderId)).catch(() => [])
+  const [stats, open] = await Promise.all([
+    traderStats(ranked.slice(0, 50).map((b) => b.traderId)).catch(() => []),
+    assetId ? openPositions(assetId).catch(() => []) : Promise.resolve([]),
+  ])
+  const openById = new Map(open.map((o) => [o.id, o]))
   const byId = new Map(stats.map((s) => [s.traderId, s]))
   const backers: BackerRow[] = ranked.map((b) => {
     const s = byId.get(b.traderId)
@@ -68,6 +79,7 @@ export async function reasonView(thesisId: number): Promise<ReasonView> {
       muted: b.muted,
       holding: b.holding?.direction ?? null,
       holdingSince: b.holding?.openedAt ?? null,
+      openReturn: b.holding ? (openById.get(b.holding.positionId)?.currentReturnPercentage ?? null) : null,
       weight: b.weight,
       reasonsTotal: b.reasonsTotal,
       lastVoicedAt: b.lastVoicedAt,
@@ -99,6 +111,7 @@ export async function reasonView(thesisId: number): Promise<ReasonView> {
     timelineTotal: tl.total,
     split,
     sideHeld,
+    price: open.length ? priceSummary(open) : null,
   }
 }
 

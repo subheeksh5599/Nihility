@@ -2,8 +2,16 @@
 import type { Asset, Citation, Side, Thesis } from "./centaur/types"
 import type { StillHoldingSplit } from "./rules"
 
+export interface PriceView {
+  current: number | null
+  quote: string | null
+  long: { positions: number; avgEntry: number | null; avgReturn: number | null }
+  short: { positions: number; avgEntry: number | null; avgReturn: number | null }
+}
+
 export interface AssetView {
   asset: Asset
+  price: PriceView | null
   positioning: { openLongPositionsCount: number; openShortPositionsCount: number; distinctHoldersCount: number; longPercentage: number; shortPercentage: number; dataComputedAt: string } | null
   live: Thesis[]
   ended: Thesis[]
@@ -19,6 +27,7 @@ export interface BackerRow {
   muted: boolean
   holding: "long" | "short" | null
   holdingSince: string | null
+  openReturn: number | null
   weight: number
   reasonsTotal: number
   lastVoicedAt: string | null
@@ -40,6 +49,7 @@ export interface ReasonView {
   timelineTotal: number
   split: StillHoldingSplit | null
   sideHeld: { long: number; short: number; none: number }
+  price: PriceView | null
 }
 
 export interface SplitRow extends StillHoldingSplit {
