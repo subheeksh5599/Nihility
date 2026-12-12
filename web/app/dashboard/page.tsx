@@ -1,0 +1,280 @@
+"use client"
+
+import { Loader2Icon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
+
+import { AssetLogo, EndTag, ErrorNote, PageHeader, Panel, Rows, SideTag, Tag } from "@/components/dash/bits"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { toast } from "@/components/ui/toast"
+import { api, useNihility } from "@/lib/client/store"
+import { useRead } from "@/lib/client/use-read"
+import { horizonLabel } from "@/lib/rules"
+import type { AssetView } from "@/lib/view-types"
+
+interface Found {
+  id: number
+  name: string
+  symbol: string
+  logoUrl: string | null
+  assetClass: string | null
+}
+
+const SUGGESTED = ["BTC", "NVDA", "Gold", "S&P 500", "ETH", "TSLA"]
+
+function AddHolding() {
+  const [q, setQ] = useState("")
+  const [found, setFound] = useState<Found[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [searching, setSearching] = useState(false)
+  const holdings = useNihility((s) => s.profile?.holdings ?? [])
+  const addHolding = useNihility((s) => s.addHolding)
+  const busy = useNihility((s) => s.busy)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (timer.current) clearTimeout(timer.current)
+    const term = q.trim()
+    if (!term) {
+      setFound(null)
+      setError(null)
+      return
+    }
+    timer.current = setTimeout(async () => {
+      setSearching(true)
+      try {
+        setFound(await api<Found[]>(`/api/assets/search?q=${encodeURIComponent(term)}`))
+        setError(null)
+      } catch (err) {
+        setError((err as Error).message)
+      } finally {
+        setSearching(false)
+      }
+    }, 300)
+  }, [q])
+
+  async function add(a: Found) {
+    try {
+      await addHolding(a.id)
+      setQ("")
+      toast.add({ title: `${a.name} added`, description: "Pick the reason that is yours on its page.", type: "success" })
+    } catch (err) {
+      toast.add({ title: "Not added", description: (err as Error).message, type: "error" })
+    }
+  }
+
+  async function quick(term: string) {
+    try {
+      const list = await api<Found[]>(`/api/assets/search?q=${encodeURIComponent(term)}`)
+      const pick = list.find((a) => a.symbol.toLowerCase() === term.toLowerCase() || a.name.toLowerCase() === term.toLowerCase()) ?? list[0]
+      if (!pick) throw new Error(`Nothing found for ${term}`)
+      await add(pick)
+    } catch (err) {
+      toast.add({ title: "Not added", description: (err as Error).message, type: "error" })
+    }
+  }
+
+  const held = new Set(holdings.map((h) => h.assetId))
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="relative">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="A ticker or a name"
+          aria-label="Add a holding"
+          className="h-11 bg-background pl-9 text-base"
+          autoComplete="off"
+        />
+        {searching && <Loader2Icon className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-label="Searching" />}
+      </div>
+      {error && <ErrorNote message={error} />}
+      {found && (
+        <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card" aria-label="Search results">
+          {found.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">Nothing found for “{q.trim()}”</li>}
+          {found.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
+              <AssetLogo src={a.logoUrl} symbol={a.symbol} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium">{a.name}</span>
+                <span className="num text-xs text-muted-foreground">
+                  {a.symbol} {a.assetClass ? `, ${a.assetClass}` : ""}
+                </span>
+              </div>
+              {held.has(a.id) ? (
+                <span className="text-sm text-muted-foreground">Added</span>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => add(a)} disabled={Boolean(busy[`h:${a.id}`])}>
+                  <PlusIcon />
+                  Add
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!found && holdings.length === 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Or start with</span>
+          {SUGGESTED.map((s) => (
+            <Button key={s} size="sm" variant="secondary" onClick={() => quick(s)}>
+              {s}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string; logoUrl: string | null } }) {
+  const view = useRead<AssetView>(`/api/assets/${h.assetId}`)
+  const mine = useNihility((s) => s.profile?.adoptions.filter((a) => a.assetId === h.assetId) ?? [])
+  const remove = useNihility((s) => s.removeHolding)
+  const busy = useNihility((s) => Boolean(s.busy[`h:${h.assetId}`]))
+  const top = view.state === "ready" ? [...view.data.live].sort((a, b) => b.importance - a.importance)[0] : null
+  const endedRecent = view.state === "ready" ? view.data.ended.length : null
+
+  return (
+    <article className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5">
+      <div className="flex items-center gap-3">
+        <AssetLogo src={h.logoUrl} symbol={h.symbol} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Link href={`/dashboard/asset/${h.assetId}`} className="truncate text-base font-medium hover:underline hover:underline-offset-4">
+            {h.name}
+          </Link>
+          <span className="num text-xs text-muted-foreground">{h.symbol}</span>
+        </div>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`Remove ${h.name}`}
+          disabled={busy}
+          onClick={async () => {
+            try {
+              await remove(h.assetId)
+            } catch (err) {
+              toast.add({ title: "Not removed", description: (err as Error).message, type: "error" })
+            }
+          }}
+        >
+          <XIcon />
+        </Button>
+      </div>
+
+      {view.state === "loading" && <div className="h-16 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" aria-label="Loading reasons" />}
+      {view.state === "error" && <ErrorNote message={view.message} />}
+
+      {mine.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg bg-signal-soft p-3">
+          <span className="text-xs font-medium text-signal">Your reason{mine.length > 1 ? "s" : ""}</span>
+          {mine.map((a) => (
+            <div key={a.thesisId} className="flex flex-wrap items-center justify-between gap-2">
+              <Link href={`/dashboard/reason/${a.thesisId}`} className="min-w-0 text-sm font-medium hover:underline hover:underline-offset-4">
+                {a.title}
+              </Link>
+              {a.lastState === "ended" ? <EndTag reason={a.lastReason} at={a.lastEndAt} /> : <Tag>Live</Tag>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {view.state === "ready" && (
+        <>
+          {top ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs text-muted-foreground">Top live reason by weight</span>
+              <Link href={`/dashboard/reason/${top.id}`} className="text-sm leading-snug font-medium hover:underline hover:underline-offset-4">
+                {top.title}
+              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <SideTag side={top.side} />
+                <Tag>{horizonLabel(top.horizon)}</Tag>
+                <span className="text-xs text-muted-foreground">
+                  <span className="num text-foreground">{top.backerCount}</span> backers
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No live reasons on this holding today</p>
+          )}
+          <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm">
+            <span className="text-muted-foreground">
+              <span className="num text-foreground">{view.data.live.length}</span> live, <span className="num text-foreground">{endedRecent}</span> ended in 30 days
+            </span>
+            <Button size="sm" variant={mine.length ? "ghost" : "default"} nativeButton={false} render={<Link href={`/dashboard/asset/${h.assetId}`} />}>
+              {mine.length ? "All reasons" : "Pick your reason"}
+            </Button>
+          </div>
+        </>
+      )}
+    </article>
+  )
+}
+
+function Figure({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-5 py-4">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="num text-3xl tracking-tight">{value}</span>
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
+    </div>
+  )
+}
+
+export default function HoldingsPage() {
+  const profile = useNihility((s) => s.profile)
+  const loading = useNihility((s) => s.loading)
+  const error = useNihility((s) => s.error)
+  const adoptions = profile?.adoptions ?? []
+  const endedMine = adoptions.filter((a) => a.lastState === "ended").length
+
+  return (
+    <>
+      <PageHeader title="Holdings" sentence="Add what you own, then pick the reason that is yours. Nihility follows that reason and tells you the day it ends." />
+      {error && <ErrorNote message={error} />}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Figure label="Holdings" value={profile ? profile.holdings.length : "–"} />
+        <Figure label="Reasons you hold" value={profile ? adoptions.length : "–"} />
+        <Figure label="Your reasons that ended" value={profile ? endedMine : "–"} note={endedMine ? "Open Ended for why" : undefined} />
+        <Figure label="Telegram" value={profile ? (profile.telegram.linked ? "On" : "Off") : "–"} note={profile && !profile.telegram.linked ? "Connect it on Alerts" : undefined} />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="Add a holding">
+            <AddHolding />
+          </Panel>
+          {loading && <Rows n={2} />}
+          {profile && profile.holdings.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {profile.holdings.map((h) => (
+                <HoldingRow key={h.assetId} h={h} />
+              ))}
+            </div>
+          )}
+        </div>
+        <Panel title="Your reasons" className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+          {adoptions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None yet. Open a holding and press “This is why I hold” on the reason that matches yours.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {adoptions.map((a) => (
+                <li key={a.thesisId} className="flex flex-col gap-1.5">
+                  <Link href={`/dashboard/reason/${a.thesisId}`} className="text-sm leading-snug font-medium hover:underline hover:underline-offset-4">
+                    {a.title}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SideTag side={a.side} />
+                    {a.lastState === "ended" ? <EndTag reason={a.lastReason} at={a.lastEndAt} /> : <Tag>Live</Tag>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </>
+  )
+}
