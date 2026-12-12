@@ -123,7 +123,7 @@ export async function scoreboard(assetIds: number[]) {
 
 /** Market-wide reasons: the top live ones by weight, or the ones that ended lately, each with its asset. */
 export async function explore(state: "live" | "ended", assetClass?: string) {
-  const { theses } = await topTheses({ state, assetClass, limit: 60 })
+  const { theses } = await topTheses({ state, assetClass, limit: 50 })
   const list = state === "ended" ? [...theses].sort((a, b) => (b.end?.at ?? "").localeCompare(a.end?.at ?? "")) : theses
   const assets = await assetsByIds(list.map((t) => t.assetId))
   const byId = new Map(assets.map((a) => [a.id, a]))

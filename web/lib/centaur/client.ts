@@ -94,7 +94,7 @@ export async function assetsByIds(ids: number[]): Promise<Asset[]> {
 }
 
 export function topTheses(opts: { state: "live" | "ended"; assetClass?: string; side?: string; limit?: number }) {
-  return centaurGet<{ theses: (import("./types").Thesis & { assetId: number })[] }>("/theses", { state: opts.state, assetClass: opts.assetClass, side: opts.side, limit: opts.limit ?? 60 }, 3600)
+  return centaurGet<{ theses: (import("./types").Thesis & { assetId: number })[] }>("/theses", { state: opts.state, assetClass: opts.assetClass, side: opts.side, limit: Math.min(opts.limit ?? 50, 50) }, 3600)
 }
 
 /** Ticker → asset, through Centaur's instrument directory (VOO and SPY both map to the S&P 500). */
