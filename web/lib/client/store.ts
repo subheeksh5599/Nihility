@@ -45,7 +45,7 @@ interface State {
   refresh: () => Promise<void>
   addHolding: (assetId: number) => Promise<void>
   removeHolding: (assetId: number) => Promise<void>
-  importHoldings: (text: string) => Promise<{ added: string[]; unmatched: string[]; skipped: string | null }>
+  importHoldings: (text: string) => Promise<{ added: string[]; unmatched: string[]; viaFund: string[]; skipped: string | null }>
   adopt: (thesisId: number) => Promise<void>
   unadopt: (thesisId: number) => Promise<void>
   telegramLink: () => Promise<string>
@@ -61,6 +61,7 @@ interface State {
 }
 
 let started = false
+let ready: Promise<void> | null = null
 
 export const useNihility = create<State>((set, get) => {
   async function withBusy(id: string, fn: () => Promise<void>) {
@@ -76,6 +77,15 @@ export const useNihility = create<State>((set, get) => {
     }
   }
 
+  /** The visitor key, waiting for the first-visit key request if it is still in flight. */
+  async function keyReady(): Promise<string | null> {
+    if (!get().key) {
+      if (!ready) void get().init()
+      await ready
+    }
+    return get().key
+  }
+
   return {
     key: null,
     profile: null,
@@ -84,9 +94,10 @@ export const useNihility = create<State>((set, get) => {
     error: null,
     busy: {},
 
-    async init() {
-      if (started) return
+    init() {
+      if (started) return ready ?? Promise.resolve()
       started = true
+      ready = (async () => {
       api<StatusView>("/api/status")
         .then((status) => set({ status }))
         .catch(() => set({ status: null }))
@@ -106,6 +117,8 @@ export const useNihility = create<State>((set, get) => {
       } catch (err) {
         set({ error: (err as Error).message, loading: false })
       }
+      })()
+      return ready
     },
 
     async refresh() {
@@ -121,14 +134,14 @@ export const useNihility = create<State>((set, get) => {
 
     addHolding: (assetId) =>
       withBusy(`h:${assetId}`, async () => {
-        const profile = await api<ProfileView>("/api/me/holdings", { method: "POST", key: get().key, body: JSON.stringify({ assetId }) })
+        const profile = await api<ProfileView>("/api/me/holdings", { method: "POST", key: await keyReady(), body: JSON.stringify({ assetId }) })
         set({ profile })
       }),
 
     async importHoldings(text) {
-      const r = await api<{ profile: ProfileView; added: string[]; unmatched: string[]; skipped: string | null }>("/api/me/holdings/import", {
+      const r = await api<{ profile: ProfileView; added: string[]; unmatched: string[]; viaFund: string[]; skipped: string | null }>("/api/me/holdings/import", {
         method: "POST",
-        key: get().key,
+        key: await keyReady(),
         body: JSON.stringify({ text }),
       })
       set({ profile: r.profile })
@@ -137,60 +150,60 @@ export const useNihility = create<State>((set, get) => {
 
     removeHolding: (assetId) =>
       withBusy(`h:${assetId}`, async () => {
-        const profile = await api<ProfileView>(`/api/me/holdings?assetId=${assetId}`, { method: "DELETE", key: get().key })
+        const profile = await api<ProfileView>(`/api/me/holdings?assetId=${assetId}`, { method: "DELETE", key: await keyReady() })
         set({ profile })
       }),
 
     adopt: (thesisId) =>
       withBusy(`a:${thesisId}`, async () => {
-        const profile = await api<ProfileView>("/api/me/adoptions", { method: "POST", key: get().key, body: JSON.stringify({ thesisId }) })
+        const profile = await api<ProfileView>("/api/me/adoptions", { method: "POST", key: await keyReady(), body: JSON.stringify({ thesisId }) })
         set({ profile })
       }),
 
     unadopt: (thesisId) =>
       withBusy(`a:${thesisId}`, async () => {
-        const profile = await api<ProfileView>(`/api/me/adoptions?thesisId=${thesisId}`, { method: "DELETE", key: get().key })
+        const profile = await api<ProfileView>(`/api/me/adoptions?thesisId=${thesisId}`, { method: "DELETE", key: await keyReady() })
         set({ profile })
       }),
 
     async telegramLink() {
-      const r = await api<{ url: string }>("/api/me/telegram", { method: "POST", key: get().key })
+      const r = await api<{ url: string }>("/api/me/telegram", { method: "POST", key: await keyReady() })
       return r.url
     },
 
     telegramUnlink: () =>
       withBusy("tg", async () => {
-        const profile = await api<ProfileView>("/api/me/telegram", { method: "DELETE", key: get().key })
+        const profile = await api<ProfileView>("/api/me/telegram", { method: "DELETE", key: await keyReady() })
         set({ profile })
       }),
 
     telegramTest: () =>
       withBusy("tgtest", async () => {
-        await api("/api/me/telegram/test", { method: "POST", key: get().key })
+        await api("/api/me/telegram/test", { method: "POST", key: await keyReady() })
       }),
 
     saveSettings: (v) =>
       withBusy("settings", async () => {
-        set({ profile: await api<ProfileView>("/api/me/settings", { method: "PUT", key: get().key, body: JSON.stringify(v) }) })
+        set({ profile: await api<ProfileView>("/api/me/settings", { method: "PUT", key: await keyReady(), body: JSON.stringify(v) }) })
       }),
 
     saveNote: (assetId, body, reviewOn) =>
       withBusy(`n:${assetId}`, async () => {
-        set({ profile: await api<ProfileView>("/api/me/notes", { method: "PUT", key: get().key, body: JSON.stringify({ assetId, body, reviewOn }) }) })
+        set({ profile: await api<ProfileView>("/api/me/notes", { method: "PUT", key: await keyReady(), body: JSON.stringify({ assetId, body, reviewOn }) }) })
       }),
 
     follow: (traderId) =>
       withBusy(`f:${traderId}`, async () => {
-        set({ profile: await api<ProfileView>("/api/me/follows", { method: "POST", key: get().key, body: JSON.stringify({ traderId }) }) })
+        set({ profile: await api<ProfileView>("/api/me/follows", { method: "POST", key: await keyReady(), body: JSON.stringify({ traderId }) }) })
       }),
 
     unfollow: (traderId) =>
       withBusy(`f:${traderId}`, async () => {
-        set({ profile: await api<ProfileView>(`/api/me/follows?traderId=${traderId}`, { method: "DELETE", key: get().key }) })
+        set({ profile: await api<ProfileView>(`/api/me/follows?traderId=${traderId}`, { method: "DELETE", key: await keyReady() }) })
       }),
 
     async exportData() {
-      const res = await fetch("/api/me/export", { headers: { "x-nihility-key": get().key ?? "" } })
+      const res = await fetch("/api/me/export", { headers: { "x-nihility-key": (await keyReady()) ?? "" } })
       if (!res.ok) throw new ApiFail(res.status, "EXPORT", "Export failed")
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement("a")
@@ -201,9 +214,10 @@ export const useNihility = create<State>((set, get) => {
     },
 
     async deleteAll() {
-      await api("/api/me/export", { method: "DELETE", key: get().key })
+      await api("/api/me/export", { method: "DELETE", key: await keyReady() })
       localStorage.removeItem(KEY)
       started = false
+      ready = null
       set({ key: null, profile: null })
       await get().init()
     },
