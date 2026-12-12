@@ -1,5 +1,6 @@
 "use client"
 
+import { FollowButton } from "@/components/dash/follow"
 import { ErrorNote, PageHeader, Panel, Rows } from "@/components/dash/bits"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNihility } from "@/lib/client/store"
@@ -57,6 +58,7 @@ export default function ScoreboardPage() {
                         ) : (
                           r.name
                         )}
+                        <FollowButton traderId={r.traderId} name={r.name} />
                       </TableCell>
                       <TableCell className="num text-right">{r.ended}</TableCell>
                       <TableCell className="num text-right text-short">{r.invalidated}</TableCell>

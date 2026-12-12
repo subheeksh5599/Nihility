@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNihility } from "@/lib/client/store"
+import { FollowButton } from "@/components/dash/follow"
 import { useRead } from "@/lib/client/use-read"
 import { endLabel, formatDay, horizonLabel } from "@/lib/rules"
 import type { ReasonView } from "@/lib/view-types"
@@ -219,6 +220,7 @@ export function ReasonView() {
                           <span className="truncate font-medium">{b.name}</span>
                         )}
                         {!b.counts && <span className="ms-2 text-xs text-muted-foreground">not counted</span>}
+                        <FollowButton traderId={b.traderId} name={b.name} />
                       </TableCell>
                       <TableCell>{b.holding ? <SideTag side={b.holding} /> : <span className="text-sm text-muted-foreground">No position</span>}</TableCell>
                       <TableCell className={`num text-right ${b.openReturn == null ? "text-muted-foreground" : b.openReturn >= 0 ? "text-long" : "text-short"}`}>{ret(b.openReturn)}</TableCell>
