@@ -15,11 +15,16 @@ export async function ensureProfile(key: string): Promise<string> {
 
 export async function profileView(id: string): Promise<ProfileView> {
   const sql = db()
-  const [holdings, adoptions, chats] = await Promise.all([
+  const [holdings, adoptions, chats, settings, notes, follows] = await Promise.all([
     sql`SELECT asset_id, symbol, name, logo_url, added_at FROM holdings WHERE profile_id = ${id} ORDER BY added_at`,
     sql`SELECT * FROM adoptions WHERE profile_id = ${id} ORDER BY adopted_at`,
     sql`SELECT username, linked_at FROM telegram_chats WHERE profile_id = ${id}`,
+    sql`SELECT digest, early_warnings, follow_moves FROM settings WHERE profile_id = ${id}`,
+    sql`SELECT asset_id, body, review_on, updated_at FROM notes WHERE profile_id = ${id} ORDER BY updated_at`,
+    sql`SELECT trader_id, trader_name, followed_at FROM follows WHERE profile_id = ${id} ORDER BY followed_at`,
   ])
+  const st = settings[0] as Row | undefined
+  const day = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10))
   return {
     holdings: holdings.map((h: Row) => ({ assetId: Number(h.asset_id), symbol: String(h.symbol), name: String(h.name), logoUrl: (h.logo_url as string) ?? null, addedAt: iso(h.added_at)! })),
     adoptions: adoptions.map((a: Row) => ({
@@ -35,6 +40,13 @@ export async function profileView(id: string): Promise<ProfileView> {
       checkedAt: iso(a.checked_at),
     })),
     telegram: { linked: chats.length > 0, username: (chats[0]?.username as string) ?? null, linkedAt: iso(chats[0]?.linked_at) },
+    settings: {
+      digest: ((st?.digest as string) ?? "daily") as ProfileView["settings"]["digest"],
+      earlyWarnings: st ? Boolean(st.early_warnings) : true,
+      followMoves: st ? Boolean(st.follow_moves) : true,
+    },
+    notes: notes.map((n: Row) => ({ assetId: Number(n.asset_id), body: String(n.body), reviewOn: day(n.review_on), updatedAt: iso(n.updated_at)! })),
+    follows: follows.map((f: Row) => ({ traderId: Number(f.trader_id), traderName: String(f.trader_name), followedAt: iso(f.followed_at)! })),
   }
 }
 
@@ -102,4 +114,41 @@ export async function statusView(): Promise<StatusView> {
     webhook: { secretSet: Boolean(process.env.CENTAUR_WEBHOOK_SECRET), lastDelivery },
     dailyRun: { lastRun, summary },
   }
+}
+
+export async function saveSettings(id: string, v: { digest: string; earlyWarnings: boolean; followMoves: boolean }) {
+  await db()`INSERT INTO settings (profile_id, digest, early_warnings, follow_moves) VALUES (${id}, ${v.digest}, ${v.earlyWarnings}, ${v.followMoves})
+    ON CONFLICT (profile_id) DO UPDATE SET digest = EXCLUDED.digest, early_warnings = EXCLUDED.early_warnings, follow_moves = EXCLUDED.follow_moves, updated_at = now()`
+}
+
+export async function saveNote(id: string, assetId: number, body: string, reviewOn: string | null) {
+  const sql = db()
+  if (!body.trim()) {
+    await sql`DELETE FROM notes WHERE profile_id = ${id} AND asset_id = ${assetId}`
+    return
+  }
+  await sql`INSERT INTO notes (profile_id, asset_id, body, review_on) VALUES (${id}, ${assetId}, ${body}, ${reviewOn})
+    ON CONFLICT (profile_id, asset_id) DO UPDATE SET body = EXCLUDED.body, review_on = EXCLUDED.review_on, reminded_on = NULL, updated_at = now()`
+}
+
+export async function follow(id: string, traderId: number, traderName: string) {
+  await db()`INSERT INTO follows (profile_id, trader_id, trader_name) VALUES (${id}, ${traderId}, ${traderName}) ON CONFLICT DO NOTHING`
+}
+
+export async function unfollow(id: string, traderId: number) {
+  await db()`DELETE FROM follows WHERE profile_id = ${id} AND trader_id = ${traderId}`
+}
+
+/** Everything stored under this key, for download. */
+export async function exportData(id: string) {
+  const sql = db()
+  const [profile, notifications] = await Promise.all([
+    profileView(id),
+    sql`SELECT event_id, sent_at, ok, error FROM notifications WHERE profile_id = ${id} ORDER BY sent_at DESC LIMIT 500`,
+  ])
+  return { exportedAt: new Date().toISOString(), ...profile, notifications }
+}
+
+export async function deleteProfile(id: string) {
+  await db()`DELETE FROM profiles WHERE id = ${id}`
 }
