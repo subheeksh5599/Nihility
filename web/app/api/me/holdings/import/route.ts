@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 
 import { assetsByIds, instrumentsByRefs, searchAssets } from "@/lib/centaur/client"
 import { fail, fromError, readJson, requireProfile } from "@/lib/http"
-import { parseTickers } from "@/lib/rules"
+import { parseTickers, trackedBy } from "@/lib/rules"
 import { addHolding, profileView } from "@/lib/store"
 
 const MAX_HOLDINGS = 30
@@ -20,7 +20,16 @@ export async function POST(req: Request) {
 
     const found = await instrumentsByRefs(tickers)
     const byTicker = new Map<string, number>()
+    const viaFund: string[] = []
     for (const f of found) if (!byTicker.has(f.ticker.toUpperCase())) byTicker.set(f.ticker.toUpperCase(), f.assetId)
+    // a fund or quote symbol that tracks a listed asset: VOO follows the S&P 500
+    for (const t of tickers.filter((t) => !byTicker.has(t))) {
+      const tr = trackedBy(t)
+      if (tr) {
+        byTicker.set(t, tr.assetId)
+        viaFund.push(`${t} as the ${tr.tracks}`)
+      }
+    }
     // anything the instrument directory missed: an exact symbol match in asset search
     for (const t of tickers.filter((t) => !byTicker.has(t))) {
       const hit = (await searchAssets(t)).find((a) => a.symbol.toUpperCase() === t)
@@ -35,6 +44,7 @@ export async function POST(req: Request) {
       profile: await profileView(id),
       added: assets.map((a) => a.symbol),
       unmatched: tickers.filter((t) => !byTicker.has(t)),
+      viaFund,
       skipped: room <= 0 ? "You already have the maximum of 30 holdings" : null,
     })
   } catch (err) {

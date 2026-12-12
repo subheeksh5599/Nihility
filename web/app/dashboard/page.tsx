@@ -20,6 +20,7 @@ interface Found {
   symbol: string
   logoUrl: string | null
   assetClass: string | null
+  via: string | null
 }
 
 const NONE: never[] = []
@@ -102,7 +103,7 @@ function AddHolding() {
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{a.name}</span>
                 <span className="num text-xs text-muted-foreground">
-                  {a.symbol} {a.assetClass ? `, ${a.assetClass}` : ""}
+                  {a.via ? `${a.via} tracks this` : `${a.symbol}${a.assetClass ? `, ${a.assetClass}` : ""}`}
                 </span>
               </div>
               {held.has(a.id) ? (
@@ -154,7 +155,7 @@ function ImportHoldings() {
           const r = await importHoldings(text)
           toast.add({
             title: r.added.length ? `Added ${r.added.join(", ")}` : "Nothing new added",
-            description: [r.unmatched.length ? `Not found: ${r.unmatched.join(", ")}` : "", r.skipped ?? ""].filter(Boolean).join(". ") || undefined,
+            description: [r.viaFund.length ? `Read ${r.viaFund.join(", ")}` : "", r.unmatched.length ? `Not found: ${r.unmatched.join(", ")}` : "", r.skipped ?? ""].filter(Boolean).join(". ") || undefined,
             type: r.added.length ? "success" : "info",
           })
           setText("")
