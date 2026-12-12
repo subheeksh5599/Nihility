@@ -12,6 +12,11 @@ const config: NextConfig = {
   turbopack: { root },
   outputFileTracingRoot: root,
   images: { unoptimized: true },
+  // files read at runtime with fs: share-card fonts and the synced documents
+  outputFileTracingIncludes: {
+    "/dashboard/reason/[id]/opengraph-image": ["./og/**"],
+    "/docs/[slug]": ["./content/**"],
+  },
 }
 
 export default config
