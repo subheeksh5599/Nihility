@@ -1,15 +1,16 @@
 import "server-only"
 
-import { assetTheses, getAsset, thesisDetail, traderStats } from "./centaur/client"
+import { assetsByIds, assetTheses, getAsset, positioning, thesisDetail, topTheses, traderStats } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
 import { liveCountingBySide, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
 
 export async function assetView(assetId: number): Promise<AssetView | null> {
-  const [asset, live, ended] = await Promise.all([getAsset(assetId), assetTheses(assetId), assetTheses(assetId, true)])
+  const [asset, live, ended, pos] = await Promise.all([getAsset(assetId), assetTheses(assetId), assetTheses(assetId, true), positioning([assetId]).catch(() => [])])
   if (!asset) return null
   return {
     asset,
+    positioning: pos[0] ?? null,
     live: live.theses ?? [],
     ended: (ended.theses ?? []).sort((a, b) => (b.end?.at ?? "").localeCompare(a.end?.at ?? "")),
     asOfDay: live.generation?.asOfDay ?? null,
@@ -118,4 +119,18 @@ export async function scoreboard(assetIds: number[]) {
     minSample: SCOREBOARD_MIN_SAMPLE,
     rows: rows.map((r) => ({ ...r, profileUrl: byId.get(r.traderId)?.source?.profileUrl ?? null, handle: byId.get(r.traderId)?.source?.handle ?? null })),
   }
+}
+
+/** Market-wide reasons: the top live ones by weight, or the ones that ended lately, each with its asset. */
+export async function explore(state: "live" | "ended", assetClass?: string) {
+  const { theses } = await topTheses({ state, assetClass, limit: 60 })
+  const list = state === "ended" ? [...theses].sort((a, b) => (b.end?.at ?? "").localeCompare(a.end?.at ?? "")) : theses
+  const assets = await assetsByIds(list.map((t) => t.assetId))
+  const byId = new Map(assets.map((a) => [a.id, a]))
+  return list
+    .filter((t) => t.kind === "standard")
+    .map((t) => {
+      const a = byId.get(t.assetId)
+      return { ...t, asset: a ? { id: a.id, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl } : null }
+    })
 }

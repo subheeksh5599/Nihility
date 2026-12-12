@@ -4,6 +4,7 @@ import type { StillHoldingSplit } from "./rules"
 
 export interface AssetView {
   asset: Asset
+  positioning: { openLongPositionsCount: number; openShortPositionsCount: number; distinctHoldersCount: number; longPercentage: number; shortPercentage: number; dataComputedAt: string } | null
   live: Thesis[]
   ended: Thesis[]
   asOfDay: string | null
@@ -99,3 +100,5 @@ export interface ScoreboardView {
   minSample: number
   rows: (import("./rules").ScoreRow & { profileUrl: string | null; handle: string | null })[]
 }
+
+export type ExploreRow = Thesis & { assetId: number; asset: { id: number; name: string; symbol: string; logoUrl: string | null } | null }
