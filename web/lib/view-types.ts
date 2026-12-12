@@ -92,3 +92,10 @@ export interface ApiError {
   error: string
   code: string
 }
+
+export interface ScoreboardView {
+  assetIds: number[]
+  endedReasons: number
+  minSample: number
+  rows: (import("./rules").ScoreRow & { profileUrl: string | null; handle: string | null })[]
+}

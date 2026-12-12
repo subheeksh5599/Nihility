@@ -2,7 +2,7 @@ import "server-only"
 
 import { assetTheses, getAsset, thesisDetail, traderStats } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
-import { liveCountingBySide, stillHoldingSplit, voicesPerMonth } from "./rules"
+import { liveCountingBySide, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
 
 export async function assetView(assetId: number): Promise<AssetView | null> {
@@ -98,5 +98,24 @@ export async function reasonView(thesisId: number): Promise<ReasonView> {
     timelineTotal: tl.total,
     split,
     sideHeld,
+  }
+}
+
+export const DEFAULT_SCOREBOARD_ASSETS = [1, 822, 839, 86]
+
+/** Scoreboard over the reasons that ended in the last 30 days on the given assets. */
+export async function scoreboard(assetIds: number[]) {
+  const ids = [...new Set(assetIds)].slice(0, 10)
+  const endedLists = await Promise.all(ids.map((id) => assetTheses(id, true).then((r) => r.theses ?? [])))
+  const ended = endedLists.flat().filter((t) => t.end)
+  const details = await Promise.all(ended.map((t) => thesisDetail(t.id).then((d) => ({ reason: t.end!.reason, backers: d.backers.items }))))
+  const rows = tallyScoreboard(details)
+  const stats = await traderStats(rows.slice(0, 50).map((r) => r.traderId)).catch(() => [])
+  const byId = new Map(stats.map((s) => [s.traderId, s]))
+  return {
+    assetIds: ids,
+    endedReasons: ended.length,
+    minSample: SCOREBOARD_MIN_SAMPLE,
+    rows: rows.map((r) => ({ ...r, profileUrl: byId.get(r.traderId)?.source?.profileUrl ?? null, handle: byId.get(r.traderId)?.source?.handle ?? null })),
   }
 }
