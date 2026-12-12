@@ -194,3 +194,34 @@ export function parseTickers(text: string, max = 30): string[] {
   }
   return result
 }
+
+export interface PriceSide {
+  positions: number
+  avgEntry: number | null
+  avgReturn: number | null
+}
+
+/** Current mark and each side's average entry and open return, from open positions on one asset. */
+export function priceSummary(rows: { direction: "long" | "short"; openPrice: number | null; currentPrice: number | null; currentReturnPercentage: number | null; quoteSymbol: string | null }[]) {
+  const side = (d: "long" | "short"): PriceSide => {
+    const r = rows.filter((x) => x.direction === d)
+    const entries = r.map((x) => x.openPrice).filter((v): v is number => v != null && Number.isFinite(v))
+    const rets = r.map((x) => x.currentReturnPercentage).filter((v): v is number => v != null && Number.isFinite(v))
+    return {
+      positions: r.length,
+      avgEntry: entries.length ? entries.reduce((a, b) => a + b, 0) / entries.length : null,
+      avgReturn: rets.length ? rets.reduce((a, b) => a + b, 0) / rets.length : null,
+    }
+  }
+  const marks = rows.map((x) => x.currentPrice).filter((v): v is number => v != null && Number.isFinite(v))
+  // the most common quote currency, so a USDT and a USD row do not mix silently
+  const quotes = rows.map((x) => x.quoteSymbol).filter(Boolean) as string[]
+  const quote = quotes.sort((a, b) => quotes.filter((q) => q === b).length - quotes.filter((q) => q === a).length)[0] ?? null
+  return { current: marks.length ? marks[marks.length - 1] : null, quote, long: side("long"), short: side("short") }
+}
+
+/** Early warning: holders still on the reason's side fell by at least a quarter (and by 2 or more) since the last read. */
+export function weakening(before: number | null | undefined, now: number): boolean {
+  if (before == null || before <= 0) return false
+  return before - now >= 2 && (before - now) / before >= 0.25
+}

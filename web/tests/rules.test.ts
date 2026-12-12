@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, parseTickers, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { formatDay, horizonLabel, parseTickers, priceSummary, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -132,5 +132,26 @@ describe("ticker import", () => {
   it("drops junk and caps the count", () => {
     expect(parseTickers("this-is-way-too-long-for-a-ticker ok", 5)).toEqual(["OK"])
     expect(parseTickers("A B C D E F", 3)).toEqual(["A", "B", "C"])
+  })
+})
+
+describe("price summary and early warnings", () => {
+  it("averages entry and open return per side and reads the mark", () => {
+    const p = priceSummary([
+      { direction: "long", openPrice: 100, currentPrice: 120, currentReturnPercentage: 20, quoteSymbol: "USD" },
+      { direction: "long", openPrice: 80, currentPrice: 120, currentReturnPercentage: 50, quoteSymbol: "USD" },
+      { direction: "short", openPrice: 130, currentPrice: 120, currentReturnPercentage: 7.7, quoteSymbol: "USD" },
+      { direction: "long", openPrice: null, currentPrice: null, currentReturnPercentage: null, quoteSymbol: null },
+    ])
+    expect(p.current).toBe(120)
+    expect(p.quote).toBe("USD")
+    expect(p.long).toEqual({ positions: 3, avgEntry: 90, avgReturn: 35 })
+    expect(p.short.positions).toBe(1)
+  })
+  it("warns only on a real drop in holders on the side", () => {
+    expect(weakening(8, 6)).toBe(true)
+    expect(weakening(8, 7)).toBe(false)
+    expect(weakening(3, 2)).toBe(false)
+    expect(weakening(null, 0)).toBe(false)
   })
 })
