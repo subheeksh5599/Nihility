@@ -5,9 +5,10 @@
 ### Is the reason you own it still true?
 
 [![Live](https://img.shields.io/badge/live-nihility--app.vercel.app-14151a)](https://nihility-app.vercel.app)
-![Status](https://img.shields.io/badge/status-live%2C%20alerts%20pending%20bot-2563eb)
+![Status](https://img.shields.io/badge/status-live-2ecc71)
+[![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/unit%20tests-16%2F16%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/unit%20tests-17%2F17%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
@@ -19,9 +20,9 @@
 </div>
 
 > **Status: live at [nihility-app.vercel.app](https://nihility-app.vercel.app).** Holdings, reason
-> cards, adopting a reason, the ended view with the still-holding split, the public record, the
-> Centaur end webhook and the daily re-read all run on live data. Telegram messages are built but
-> wait for the bot token; until then the Alerts page says so. Every row below says which is which.
+> cards, adopting a reason, the ended view with the still-holding split, the scoreboard, share cards,
+> the public record, the Centaur end webhook, the daily re-read and the Telegram bot
+> ([@Nihility567_bot](https://t.me/Nihility567_bot)) all run on live data. Every row below says which is which.
 
 Type what you own. Nihility shows the reasons traders with real money in give for holding it or
 betting against it: what must be true, what would prove it wrong, how many back it and who is still
@@ -44,9 +45,12 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Centaur `thesis.ended` webhook | Live | endpoint registered; Centaur's signed test delivery was accepted on 12 Dec 2026; signatures checked against the published test vectors (`web/tests/signature.test.ts`) |
 | Daily re-read (catches ends and reopens) | Live | Vercel Cron at 06:30 UTC; a forced reopen was detected on the production database and then removed |
 | Public record | Live | `/dashboard/record`; fills as ends arrive |
-| Telegram alerts and digest | Built, waiting for the bot token | `web/scripts/connect-telegram.sh` switches it on in one step |
+| Telegram alerts and digest | Live | [@Nihility567_bot](https://t.me/Nihility567_bot) webhook set; the one-time link flow was run against production; "Send a test message" on the Alerts page proves delivery to your own phone |
 | Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
-| Share cards, reason scoreboard | Not built | [build plan](docs/BUILD.md) steps 8 and 9 |
+| Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
+| Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; a share only from 5 reasons up |
+| Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` (the repo is private) |
+| Browser walk in Firefox | Passing | `python3 web/scripts/e2e_firefox.py`: landing links, add a holding, adopt, reload, reason, every page, Telegram offer |
 
 ## The 20-second pitch
 
@@ -107,7 +111,7 @@ npm install
 vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
 node --env-file=.env.local scripts/migrate.mjs
 npm run dev                    # http://localhost:3000, the landing at /, the app at /dashboard
-npm test                       # 16 unit tests: the split, timeline, alert rules, signatures, message escaping
+npm test                       # 17 unit tests: the split, timeline, alert rules, scoreboard, signatures, message escaping
 ```
 
 Server environment: `CENTAUR_API_KEY`, `DATABASE_URL` (Postgres), `CRON_SECRET`, `CENTAUR_WEBHOOK_SECRET`,
