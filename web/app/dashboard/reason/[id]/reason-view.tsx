@@ -55,6 +55,7 @@ interface Snapshot {
   state: string
   backers: number
   importance: number
+  holding: number | null
 }
 
 function Snapshots({ id }: { id: string }) {
@@ -70,6 +71,7 @@ function Snapshots({ id }: { id: string }) {
               <TableHead>State</TableHead>
               <TableHead className="text-right">Backers</TableHead>
               <TableHead className="text-right">Change</TableHead>
+              <TableHead className="text-right">Still holding the side</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -83,6 +85,7 @@ function Snapshots({ id }: { id: string }) {
                   <TableCell>{s.state === "ended" ? "Ended" : "Live"}</TableCell>
                   <TableCell className="num text-right">{s.backers}</TableCell>
                   <TableCell className="num text-right text-muted-foreground">{s.change == null ? "–" : s.change > 0 ? `+${s.change}` : s.change < 0 ? `−${Math.abs(s.change)}` : "0"}</TableCell>
+                  <TableCell className="num text-right">{s.holding ?? "–"}</TableCell>
                 </TableRow>
               ))}
           </TableBody>
