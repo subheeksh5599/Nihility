@@ -20,7 +20,7 @@ export async function profileView(id: string): Promise<ProfileView> {
     sql`SELECT * FROM adoptions WHERE profile_id = ${id} ORDER BY adopted_at`,
     sql`SELECT username, linked_at FROM telegram_chats WHERE profile_id = ${id}`,
     sql`SELECT digest, early_warnings, follow_moves FROM settings WHERE profile_id = ${id}`,
-    sql`SELECT asset_id, body, review_on, updated_at FROM notes WHERE profile_id = ${id} ORDER BY updated_at`,
+    sql`SELECT asset_id, body, review_on::text AS review_on, updated_at FROM notes WHERE profile_id = ${id} ORDER BY updated_at`,
     sql`SELECT trader_id, trader_name, followed_at FROM follows WHERE profile_id = ${id} ORDER BY followed_at`,
   ])
   const st = settings[0] as Row | undefined
