@@ -69,3 +69,30 @@ export async function traderStats(ids: number[]): Promise<TraderStats[]> {
   const data = await centaurGet<{ results: TraderStats[] }>("/traders/stats", { traderIds: [...new Set(ids)].sort((a, b) => a - b).join(",") }, 21600)
   return data.results ?? []
 }
+
+export interface Positioning {
+  assetId: number
+  openLongPositionsCount: number
+  openShortPositionsCount: number
+  distinctHoldersCount: number
+  longPercentage: number
+  shortPercentage: number
+  dataComputedAt: string
+}
+
+/** Open long/short positions and distinct holders right now, one row per asset. */
+export async function positioning(ids: number[]): Promise<Positioning[]> {
+  if (!ids.length) return []
+  const data = await centaurGet<{ results: Positioning[] }>("/assets/positioning", { assetIds: [...new Set(ids)].sort((a, b) => a - b).join(",") }, 900)
+  return data.results ?? []
+}
+
+export async function assetsByIds(ids: number[]): Promise<Asset[]> {
+  if (!ids.length) return []
+  const data = await centaurGet<{ results: Asset[] }>("/assets", { assetIds: [...new Set(ids)].sort((a, b) => a - b).join(","), limit: 200 }, 86400)
+  return data.results ?? []
+}
+
+export function topTheses(opts: { state: "live" | "ended"; assetClass?: string; side?: string; limit?: number }) {
+  return centaurGet<{ theses: (import("./types").Thesis & { assetId: number })[] }>("/theses", { state: opts.state, assetClass: opts.assetClass, side: opts.side, limit: opts.limit ?? 60 }, 3600)
+}
