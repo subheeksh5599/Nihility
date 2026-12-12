@@ -1,7 +1,7 @@
 # Nihility: design
 
-Status: built and live at https://nihility-app.vercel.app (code in `web/`). Telegram sends wait for the bot
-token. Anything not yet confirmed against the live API is marked **day-one check**.
+Status: built and live at https://nihility-app.vercel.app (code in `web/`), Telegram bot @Nihility567_bot.
+Anything not yet confirmed against the live API is marked **day-one check**.
 
 ## 1. Data contract (Centaur REST v2)
 
@@ -120,5 +120,5 @@ and the webhook signing secret.
 ## 6. Open day-one checks
 
 - ~~Webhook delivery of `thesis.ended` to a v2 endpoint~~: endpoint registered and a signed test delivery accepted on 12 Dec 2026.
-- Minimum sample for the reason scoreboard.
+- ~~Minimum sample for the reason scoreboard~~: 5 ended reasons before a share is shown; below that, counts only.
 - Rate limits under the daily snapshot job across all adopted theses.
