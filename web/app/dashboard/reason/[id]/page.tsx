@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
 import { AdoptButton, Citations, EndTag, ErrorNote, Panel, Rows, SideTag, SplitBar, Tag } from "@/components/dash/bits"
 import { Button } from "@/components/ui/button"
@@ -99,7 +99,7 @@ export default function ReasonPage() {
             </Panel>
           )}
 
-          <Panel title="Traders voicing it, by month">
+          <Panel title="Traders voicing it, by month" action={<span className="text-xs text-muted-foreground">This month in blue</span>}>
             {r.timeline.length < 2 ? (
               <p className="text-sm text-muted-foreground">Not enough history yet to draw a line.</p>
             ) : (
@@ -109,7 +109,11 @@ export default function ReasonPage() {
                   <XAxis dataKey="month" tickFormatter={monthLabel} tickLine={false} axisLine={false} tickMargin={8} className="num" />
                   <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} className="num" />
                   <ChartTooltip cursor={false} content={<ChartTooltipContent labelFormatter={(v) => monthLabel(String(v))} />} />
-                  <Bar dataKey="voices" fill="var(--color-voices)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="voices" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                    {r.timeline.map((m, i) => (
+                      <Cell key={m.month} fill={i === r.timeline.length - 1 ? "var(--signal)" : "var(--chart-2)"} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ChartContainer>
             )}
