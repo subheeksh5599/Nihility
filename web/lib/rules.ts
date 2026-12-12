@@ -129,3 +129,38 @@ export function statusChange(previous: "live" | "ended" | null, nowEnded: boolea
 export function tgEscape(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
+
+export const SCOREBOARD_MIN_SAMPLE = 5
+
+export interface ScoreRow {
+  traderId: number
+  name: string
+  ended: number
+  invalidated: number
+  played_out: number
+  target_hit: number
+  expired: number
+  /** share of the reasons they backed that were proven wrong; null below the minimum sample */
+  wrongShare: number | null
+}
+
+/**
+ * Reason scoreboard (DESIGN §3): per trader, over the ended reasons they backed, how each ended.
+ * Counts only, plus a share once the sample reaches SCOREBOARD_MIN_SAMPLE.
+ */
+export function tallyScoreboard(ended: { reason: string; backers: { traderId: number; traderName: string }[] }[], min = SCOREBOARD_MIN_SAMPLE): ScoreRow[] {
+  const rows = new Map<number, ScoreRow>()
+  for (const t of ended) {
+    const key = (["invalidated", "played_out", "target_hit", "expired"] as const).find((k) => k === t.reason)
+    if (!key) continue
+    for (const b of t.backers) {
+      const r = rows.get(b.traderId) ?? { traderId: b.traderId, name: b.traderName, ended: 0, invalidated: 0, played_out: 0, target_hit: 0, expired: 0, wrongShare: null }
+      r.ended += 1
+      r[key] += 1
+      rows.set(b.traderId, r)
+    }
+  }
+  return [...rows.values()]
+    .map((r) => ({ ...r, wrongShare: r.ended >= min ? r.invalidated / r.ended : null }))
+    .sort((a, b) => b.ended - a.ended || a.invalidated - b.invalidated || a.name.localeCompare(b.name))
+}

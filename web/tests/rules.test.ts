@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, rankReasons, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { formatDay, horizonLabel, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -100,5 +100,24 @@ describe("display order", () => {
       { id: 3, kind: "standard", importance: 50 },
     ])
     expect(out.map((t) => t.id)).toEqual([3, 2, 1])
+  })
+})
+
+describe("reason scoreboard", () => {
+  const b = (id: number) => ({ traderId: id, traderName: `t${id}` })
+  it("tallies ends per trader and gives a share only at the minimum sample", () => {
+    const rows = tallyScoreboard(
+      [
+        { reason: "invalidated", backers: [b(1), b(2)] },
+        { reason: "played_out", backers: [b(1)] },
+        { reason: "expired", backers: [b(1)] },
+        { reason: "target_hit", backers: [b(1)] },
+        { reason: "invalidated", backers: [b(1)] },
+        { reason: "unknown_future_value", backers: [b(2)] },
+      ],
+      5
+    )
+    expect(rows[0]).toMatchObject({ traderId: 1, ended: 5, invalidated: 2, played_out: 1, expired: 1, target_hit: 1, wrongShare: 0.4 })
+    expect(rows[1]).toMatchObject({ traderId: 2, ended: 1, invalidated: 1, wrongShare: null })
   })
 })
