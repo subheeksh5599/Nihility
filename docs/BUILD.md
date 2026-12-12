@@ -7,8 +7,8 @@
 | 3 | Adopt a reason | an adopted reason survives a reload and shows on the holdings screen | Done |
 | 4 | Ended view and the still-holding split | numbers on the card equal `experiments/` output for the same thesis on the same day | Done: Bitcoin 10 / 61 / 22 in the app and in `experiments/` |
 | 5 | Webhook receiver for `thesis.created` / `thesis.ended` | a signed test delivery is accepted, a tampered one is refused, a repeated `id` is ignored | Done: signature vectors and dedupe on the event id; Centaur test delivery accepted |
-| 6 | Telegram bot and daily digest | a real adopted reason's end reaches a real phone | Built; waits for the bot token (`web/scripts/connect-telegram.sh`) |
+| 6 | Telegram bot and daily digest | a real adopted reason's end reaches a real phone | Live: bot webhook set, link flow run on production; a real phone receipt comes from "Send a test message" |
 | 7 | Timeline | the backfilled series for a thesis matches `experiments/` test 4; daily snapshots append | Built: backfill from post dates on every reason page; snapshots began 12 Dec 2026 |
-| 8 | Reason scoreboard and public record | every row links to the thesis and its end; reopens shown | Record done; scoreboard not built |
-| 9 | Share cards | each reason URL renders a preview card | Not built |
-| 10 | Tests, README update, deploy | test badge equals the runner total; live URL serves the same build as `main` | Tests and deploy done; README updated |
+| 8 | Reason scoreboard and public record | every row links to the thesis and its end; reopens shown | Done: `/dashboard/record` and `/dashboard/scoreboard` |
+| 9 | Share cards | each reason URL renders a preview card | Done: per-reason card at `/dashboard/reason/{id}/opengraph-image` |
+| 10 | Tests, README update, deploy | test badge equals the runner total; live URL serves the same build as `main` | Done: 17 unit tests, Firefox walk, live URL from `main` |
