@@ -1,6 +1,6 @@
 "use client"
 
-import { ArchiveIcon, ArrowUpRightIcon, BellIcon, BriefcaseIcon, FileTextIcon, FlagIcon, ListOrderedIcon } from "lucide-react"
+import { ArchiveIcon, ArrowUpRightIcon, BellIcon, BriefcaseIcon, CompassIcon, FileTextIcon, FlagIcon, ListOrderedIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect } from "react"
@@ -29,6 +29,7 @@ import { Mark } from "./mark"
 
 const NAV = [
   { href: "/dashboard", title: "Holdings", icon: BriefcaseIcon },
+  { href: "/dashboard/explore", title: "Explore", icon: CompassIcon },
   { href: "/dashboard/ended", title: "Ended", icon: FlagIcon },
   { href: "/dashboard/scoreboard", title: "Scoreboard", icon: ListOrderedIcon },
   { href: "/dashboard/alerts", title: "Alerts", icon: BellIcon },
