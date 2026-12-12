@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest"
+
+import { messageFor } from "@/lib/alerts"
+import { formatDay, horizonLabel, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+
+const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
+
+describe("still-holding split (DESIGN §3)", () => {
+  const backers = [
+    { traderId: 1, holding: holding("long") },
+    { traderId: 2, holding: holding("long") },
+    { traderId: 3, holding: holding("short") },
+    { traderId: 4, holding: null },
+    { traderId: 5, holding: holding("long") },
+  ]
+  it("splits backers still on the side into other live reason and no live reason", () => {
+    const s = stillHoldingSplit("long", backers, new Set([2, 3]))
+    expect(s).toEqual({ backers: 5, still: 3, otherLiveReason: 1, noLiveReason: 2 })
+  })
+  it("always adds up: still = other + none", () => {
+    const s = stillHoldingSplit("short", backers, new Set([3]))
+    expect(s.still).toBe(s.otherLiveReason + s.noLiveReason)
+    expect(s).toEqual({ backers: 5, still: 1, otherLiveReason: 1, noLiveReason: 0 })
+  })
+  it("a both-sides thesis has nobody still on its side", () => {
+    expect(stillHoldingSplit("both", backers, new Set([1])).still).toBe(0)
+  })
+  it("live counting ignores non-counting backers and both-sides theses", () => {
+    const c = liveCountingBySide([
+      { side: "long", backers: [{ traderId: 1, counts: true }, { traderId: 2, counts: false }] },
+      { side: "both", backers: [{ traderId: 3, counts: true }] },
+      { side: "short", backers: [{ traderId: 4, counts: true }] },
+    ])
+    expect([...c.long]).toEqual([1])
+    expect([...c.short]).toEqual([4])
+  })
+})
+
+describe("timeline from post dates", () => {
+  it("counts voices per month, fills empty months and keeps only this thesis", () => {
+    const r = (m: string | null, attached: number | null = 7) => ({ id: 1, side: "long" as const, horizon: "swing", messageWrittenAt: m, attachedThesisId: attached, source: null })
+    const out = voicesPerMonth(
+      [
+        { reasonsTotal: 4, reasons: [r("2026-09-03T00:00:00Z"), r("2026-11-20T00:00:00Z"), r("2026-11-21T00:00:00Z", 9)] },
+        { reasonsTotal: 2, reasons: [r(null), r("2026-09-30T00:00:00Z")] },
+      ],
+      7
+    )
+    expect(out.months).toEqual([
+      { month: "2026-09", voices: 2 },
+      { month: "2026-10", voices: 0 },
+      { month: "2026-11", voices: 1 },
+    ])
+    expect(out.returned).toBe(3)
+    expect(out.total).toBe(6)
+  })
+})
+
+describe("alert rules", () => {
+  it("a short-term end does not alert a long-term holder; equal or longer does", () => {
+    expect(shouldAlert("structural", "tactical")).toBe(false)
+    expect(shouldAlert("swing", "swing")).toBe(true)
+    expect(shouldAlert("tactical", "structural")).toBe(true)
+    expect(shouldAlert(null, "tactical")).toBe(true)
+  })
+  it("status changes", () => {
+    expect(statusChange("live", true)).toBe("ended")
+    expect(statusChange("ended", false)).toBe("reopened")
+    expect(statusChange("live", false)).toBeNull()
+    expect(statusChange("ended", true)).toBeNull()
+  })
+  it("labels", () => {
+    expect(horizonLabel("structural")).toBe("Long term")
+    expect(horizonLabel(undefined)).toBe("Time frame not stated")
+    expect(formatDay("2026-12-03T14:19:31.767Z")).toBe("3 Dec 2026")
+  })
+})
+
+describe("telegram text is escaped", () => {
+  it("escapes the characters Telegram HTML parses", () => {
+    expect(tgEscape(`<b>"x" & y</b>`)).toBe(`&lt;b&gt;"x" &amp; y&lt;/b&gt;`)
+  })
+  it("an end message never carries raw HTML from the thesis title", () => {
+    const m = messageFor(
+      { id: "e1", source: "webhook", kind: "ended", thesisId: 5792, assetId: 1, title: '<a href="x">click</a> & win', side: "long", horizon: null, endReason: "invalidated", endAt: "2026-12-08T14:19:31Z", backerCount: 33 },
+      "swing"
+    )
+    expect(m).toContain("&lt;a href=\"x\"&gt;click&lt;/a&gt; &amp; win")
+    expect(m).toContain("Proven wrong")
+    expect(m).toContain("Ended as of 8 Dec 2026")
+    expect(m).toContain("/dashboard/reason/5792")
+  })
+})
