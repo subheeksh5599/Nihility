@@ -1,6 +1,6 @@
 "use client"
 
-import { ClipboardPasteIcon, Loader2Icon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { ClipboardPasteIcon, Loader2Icon, PencilLineIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { api, useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
-import { horizonLabel, rankReasons } from "@/lib/rules"
+import { formatDay, horizonLabel, rankReasons } from "@/lib/rules"
 import type { AssetView } from "@/lib/view-types"
 
 interface Found {
@@ -180,6 +180,67 @@ function ImportHoldings() {
   )
 }
 
+function OwnNote({ assetId }: { assetId: number }) {
+  const note = useNihility((s) => s.profile?.notes.find((n) => n.assetId === assetId))
+  const save = useNihility((s) => s.saveNote)
+  const busy = useNihility((s) => Boolean(s.busy[`n:${assetId}`]))
+  const [editing, setEditing] = useState(false)
+  const [body, setBody] = useState("")
+  const [reviewOn, setReviewOn] = useState("")
+  const open = () => {
+    setBody(note?.body ?? "")
+    setReviewOn(note?.reviewOn ?? "")
+    setEditing(true)
+  }
+  if (!editing) {
+    return note ? (
+      <button type="button" onClick={open} className="flex flex-col gap-1 rounded-lg border border-dashed p-3 text-left transition-colors duration-150 hover:bg-muted/60">
+        <span className="text-xs text-muted-foreground">In your words{note.reviewOn ? `, look again ${formatDay(note.reviewOn)}` : ""}</span>
+        <span className="text-sm whitespace-pre-line">{note.body}</span>
+      </button>
+    ) : (
+      <Button variant="ghost" size="sm" className="w-fit text-muted-foreground" onClick={open}>
+        <PencilLineIcon />
+        Your own reason, in your words
+      </Button>
+    )
+  }
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        try {
+          await save(assetId, body, reviewOn || null)
+          setEditing(false)
+        } catch (err) {
+          toast.add({ title: "Not saved", description: (err as Error).message, type: "error" })
+        }
+      }}
+    >
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={2000} placeholder="Why you hold it, and what would make you sell" aria-label="Your own reason" className="bg-background" />
+      <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        Remind me to look again on
+        <Input type="date" value={reviewOn} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setReviewOn(e.target.value)} className="h-8 w-auto bg-background" />
+      </label>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy && <Loader2Icon className="animate-spin" />}
+          Save
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+        {note && (
+          <Button type="button" size="sm" variant="ghost" className="ms-auto text-muted-foreground" disabled={busy} onClick={() => save(assetId, "", null).then(() => setEditing(false))}>
+            Delete
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
+
 function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string; logoUrl: string | null } }) {
   const view = useRead<AssetView>(`/api/assets/${h.assetId}`)
   const adoptions = useNihility((s) => s.profile?.adoptions)
@@ -215,6 +276,8 @@ function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string;
           <XIcon />
         </Button>
       </div>
+
+      <OwnNote assetId={h.assetId} />
 
       {view.state === "loading" && <div className="h-16 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" aria-label="Loading reasons" />}
       {view.state === "error" && <ErrorNote message={view.message} />}
