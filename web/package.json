@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.mjs",
     "predev": "node scripts/sync-docs.mjs",
-    "prebuild": "node scripts/sync-docs.mjs"
+    "prebuild": "node scripts/sync-docs.mjs",
+    "test:contract": "vitest run --config vitest.contract.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
