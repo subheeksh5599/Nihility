@@ -1,7 +1,7 @@
 # Nihility: design
 
-Status: design stage. Nothing here is built yet except the read-only checks in `experiments/`.
-Anything not yet confirmed against the live API is marked **day-one check**.
+Status: built and live at https://nihility-app.vercel.app (code in `web/`). Telegram sends wait for the bot
+token. Anything not yet confirmed against the live API is marked **day-one check**.
 
 ## 1. Data contract (Centaur REST v2)
 
@@ -67,7 +67,7 @@ goes into one daily digest. Webhook deliveries are deduplicated on the event `id
 invalidated, expired. Shown as counts with the sample size, never as a bare percentage below a
 minimum sample (**day-one check**: pick the minimum from real distributions).
 
-## 4. Architecture (planned)
+## 4. Architecture
 
 ```mermaid
 flowchart TB
@@ -119,6 +119,6 @@ and the webhook signing secret.
 
 ## 6. Open day-one checks
 
-- Webhook delivery of `thesis.ended` to a v2 endpoint on a free-tier key (needs `webhooks.manage`).
+- ~~Webhook delivery of `thesis.ended` to a v2 endpoint~~: endpoint registered and a signed test delivery accepted on 12 Dec 2026.
 - Minimum sample for the reason scoreboard.
 - Rate limits under the daily snapshot job across all adopted theses.
