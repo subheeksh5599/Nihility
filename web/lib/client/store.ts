@@ -45,6 +45,7 @@ interface State {
   refresh: () => Promise<void>
   addHolding: (assetId: number) => Promise<void>
   removeHolding: (assetId: number) => Promise<void>
+  importHoldings: (text: string) => Promise<{ added: string[]; unmatched: string[]; skipped: string | null }>
   adopt: (thesisId: number) => Promise<void>
   unadopt: (thesisId: number) => Promise<void>
   telegramLink: () => Promise<string>
@@ -112,6 +113,16 @@ export const useNihility = create<State>((set, get) => {
         const profile = await api<ProfileView>("/api/me/holdings", { method: "POST", key: get().key, body: JSON.stringify({ assetId }) })
         set({ profile })
       }),
+
+    async importHoldings(text) {
+      const r = await api<{ profile: ProfileView; added: string[]; unmatched: string[]; skipped: string | null }>("/api/me/holdings/import", {
+        method: "POST",
+        key: get().key,
+        body: JSON.stringify({ text }),
+      })
+      set({ profile: r.profile })
+      return r
+    },
 
     removeHolding: (assetId) =>
       withBusy(`h:${assetId}`, async () => {

@@ -1,12 +1,13 @@
 "use client"
 
-import { Loader2Icon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { ClipboardPasteIcon, Loader2Icon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { AssetLogo, EndTag, ErrorNote, PageHeader, Panel, Rows, SideTag, Tag } from "@/components/dash/bits"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { api, useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
@@ -130,6 +131,55 @@ function AddHolding() {
   )
 }
 
+function ImportHoldings() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  const [busy, setBusy] = useState(false)
+  const importHoldings = useNihility((s) => s.importHoldings)
+  if (!open) {
+    return (
+      <Button variant="ghost" size="sm" className="w-fit" onClick={() => setOpen(true)}>
+        <ClipboardPasteIcon />
+        Paste a list or a broker CSV
+      </Button>
+    )
+  }
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        try {
+          const r = await importHoldings(text)
+          toast.add({
+            title: r.added.length ? `Added ${r.added.join(", ")}` : "Nothing new added",
+            description: [r.unmatched.length ? `Not found: ${r.unmatched.join(", ")}` : "", r.skipped ?? ""].filter(Boolean).join(". ") || undefined,
+            type: r.added.length ? "success" : "info",
+          })
+          setText("")
+          setOpen(false)
+        } catch (err) {
+          toast.add({ title: "Not imported", description: (err as Error).message, type: "error" })
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={"BTC, NVDA, VOO\nor paste a CSV with a Symbol column"} aria-label="Tickers to import" className="bg-background" />
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy || !text.trim()}>
+          {busy && <Loader2Icon className="animate-spin" />}
+          Import
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string; logoUrl: string | null } }) {
   const view = useRead<AssetView>(`/api/assets/${h.assetId}`)
   const adoptions = useNihility((s) => s.profile?.adoptions)
@@ -247,6 +297,7 @@ export default function HoldingsPage() {
         <div className="flex min-w-0 flex-col gap-4">
           <Panel title="Add a holding">
             <AddHolding />
+            <ImportHoldings />
           </Panel>
           {loading && <Rows n={2} />}
           {profile && profile.holdings.length > 0 && (
