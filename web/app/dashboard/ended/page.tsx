@@ -16,7 +16,8 @@ type Filter = "all" | "invalidated" | "played_out" | "target_hit" | "expired"
 function HoldingEnded({ assetId, name, filter }: { assetId: number; name: string; filter: Filter }) {
   const view = useRead<AssetView>(`/api/assets/${assetId}`)
   const split = useRead<SplitRow[]>(`/api/assets/${assetId}/split`)
-  const mine = useNihility((s) => new Set(s.profile?.adoptions.map((a) => a.thesisId) ?? []))
+  const adoptions = useNihility((s) => s.profile?.adoptions)
+  const mine = new Set(adoptions?.map((a) => a.thesisId) ?? [])
 
   if (view.state === "loading") return <Rows n={1} />
   if (view.state === "error") return <ErrorNote message={`${name}: ${view.message}`} />

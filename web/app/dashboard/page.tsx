@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/toast"
 import { api, useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
-import { horizonLabel } from "@/lib/rules"
+import { horizonLabel, rankReasons } from "@/lib/rules"
 import type { AssetView } from "@/lib/view-types"
 
 interface Found {
@@ -21,6 +21,7 @@ interface Found {
   assetClass: string | null
 }
 
+const NONE: never[] = []
 const SUGGESTED = ["BTC", "NVDA", "Gold", "S&P 500", "ETH", "TSLA"]
 
 function AddHolding() {
@@ -28,7 +29,7 @@ function AddHolding() {
   const [found, setFound] = useState<Found[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
-  const holdings = useNihility((s) => s.profile?.holdings ?? [])
+  const holdings = useNihility((s) => s.profile?.holdings) ?? NONE
   const addHolding = useNihility((s) => s.addHolding)
   const busy = useNihility((s) => s.busy)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -131,10 +132,11 @@ function AddHolding() {
 
 function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string; logoUrl: string | null } }) {
   const view = useRead<AssetView>(`/api/assets/${h.assetId}`)
-  const mine = useNihility((s) => s.profile?.adoptions.filter((a) => a.assetId === h.assetId) ?? [])
+  const adoptions = useNihility((s) => s.profile?.adoptions)
+  const mine = adoptions?.filter((a) => a.assetId === h.assetId) ?? []
   const remove = useNihility((s) => s.removeHolding)
   const busy = useNihility((s) => Boolean(s.busy[`h:${h.assetId}`]))
-  const top = view.state === "ready" ? [...view.data.live].sort((a, b) => b.importance - a.importance)[0] : null
+  const top = view.state === "ready" ? (rankReasons(view.data.live).find((t) => t.kind === "standard") ?? null) : null
   const endedRecent = view.state === "ready" ? view.data.ended.length : null
 
   return (
@@ -185,7 +187,7 @@ function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string;
         <>
           {top ? (
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">Top live reason by weight</span>
+              <span className="text-xs text-muted-foreground">Top live reason</span>
               <Link href={`/dashboard/reason/${top.id}`} className="text-sm leading-snug font-medium hover:underline hover:underline-offset-4">
                 {top.title}
               </Link>
@@ -214,11 +216,11 @@ function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string;
   )
 }
 
-function Figure({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+function Figure({ label, value, note, plain }: { label: string; value: React.ReactNode; note?: string; plain?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-5 py-4">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="num text-3xl tracking-tight">{value}</span>
+      <span className={plain ? "pt-1 text-lg font-medium" : "num text-3xl tracking-tight"}>{value}</span>
       {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
   )
@@ -239,7 +241,7 @@ export default function HoldingsPage() {
         <Figure label="Holdings" value={profile ? profile.holdings.length : "–"} />
         <Figure label="Reasons you hold" value={profile ? adoptions.length : "–"} />
         <Figure label="Your reasons that ended" value={profile ? endedMine : "–"} note={endedMine ? "Open Ended for why" : undefined} />
-        <Figure label="Telegram" value={profile ? (profile.telegram.linked ? "On" : "Off") : "–"} note={profile && !profile.telegram.linked ? "Connect it on Alerts" : undefined} />
+        <Figure label="Telegram" value={profile ? (profile.telegram.linked ? "Connected" : "Not connected") : "–"} plain note={profile && !profile.telegram.linked ? "Connect it on Alerts" : undefined} />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4">
