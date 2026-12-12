@@ -1,6 +1,6 @@
 "use client"
 
-import { ArchiveIcon, ArrowUpRightIcon, BellIcon, BriefcaseIcon, FlagIcon } from "lucide-react"
+import { ArchiveIcon, ArrowUpRightIcon, BellIcon, BriefcaseIcon, FileTextIcon, FlagIcon, ListOrderedIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect } from "react"
@@ -30,6 +30,7 @@ import { Mark } from "./mark"
 const NAV = [
   { href: "/dashboard", title: "Holdings", icon: BriefcaseIcon },
   { href: "/dashboard/ended", title: "Ended", icon: FlagIcon },
+  { href: "/dashboard/scoreboard", title: "Scoreboard", icon: ListOrderedIcon },
   { href: "/dashboard/alerts", title: "Alerts", icon: BellIcon },
   { href: "/dashboard/record", title: "Record", icon: ArchiveIcon },
 ]
@@ -90,6 +91,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </SidebarContent>
             <SidebarFooter className="pb-3">
               <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton size="sm" tooltip="How it works" render={<a href="/docs/pitch" />}>
+                    <FileTextIcon />
+                    <span>How it works</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton size="sm" tooltip="Back to site" render={<a href="/" />}>
                     <ArrowUpRightIcon />
