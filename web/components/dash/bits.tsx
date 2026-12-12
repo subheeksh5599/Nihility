@@ -167,8 +167,8 @@ export function ReasonCard({ thesis, assetHeld, emphasis }: { thesis: Thesis; as
     <article className={cn("flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5", emphasis && "border-signal/40")}>
       <div className="flex flex-wrap items-center gap-2">
         <SideTag side={thesis.side} />
-        <Tag>{horizonLabel(thesis.horizon)}</Tag>
-        <Tag>{thesis.category}</Tag>
+        {thesis.kind === "standard" ? <Tag>{horizonLabel(thesis.horizon)}</Tag> : <Tag>Chart readings, no single claim</Tag>}
+        {thesis.kind === "standard" && <Tag>{thesis.category}</Tag>}
         {thesis.end ? <EndTag reason={thesis.end.reason} at={thesis.end.at} /> : null}
       </div>
       <div className="flex flex-col gap-2">

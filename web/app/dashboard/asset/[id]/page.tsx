@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
 import { useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
-import { formatDay } from "@/lib/rules"
+import { formatDay, rankReasons } from "@/lib/rules"
 import type { AssetView } from "@/lib/view-types"
 
 type Filter = "all" | "long" | "short"
@@ -29,7 +29,7 @@ export default function AssetPage() {
   if (view.state === "error") return <ErrorNote message={view.message} />
 
   const { asset, live, ended, asOfDay } = view.data
-  const list = (tab === "live" ? [...live].sort((a, b) => b.importance - a.importance) : ended).filter((t) => side === "all" || t.side === side || t.side === "both")
+  const list = (tab === "live" ? rankReasons(live) : ended).filter((t) => side === "all" || t.side === side || t.side === "both")
 
   return (
     <>

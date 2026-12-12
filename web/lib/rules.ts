@@ -24,6 +24,14 @@ export function endLabel(reason: EndReason | string | null | undefined): string 
 
 export const SIDE_LABEL: Record<Side, string> = { long: "Long", short: "Short", both: "Both sides" }
 
+/**
+ * Order reasons for display: real claims ("standard") by weight first; the catch-all
+ * "technical" bucket (chart readings with no single claim) goes last.
+ */
+export function rankReasons<T extends Pick<Thesis, "kind" | "importance">>(list: T[]): T[] {
+  return [...list].sort((a, b) => Number(a.kind !== "standard") - Number(b.kind !== "standard") || b.importance - a.importance)
+}
+
 /** A thesis reads as live while it has no end. Status strings can gain values; the end is the rule. */
 export function isLive(t: Pick<Thesis, "end">): boolean {
   return !t.end

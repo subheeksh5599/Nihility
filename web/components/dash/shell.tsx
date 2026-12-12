@@ -72,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <SidebarMenuItem>
                   <SidebarMenuButton size="lg" render={<a href="/" aria-label="Nihility home page" />}>
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                      <Mark className="h-5 w-auto" />
+                      <Mark className="h-6 w-auto" />
                     </span>
                     <span className="truncate text-base font-medium group-data-[collapsible=icon]:hidden">Nihility</span>
                   </SidebarMenuButton>
