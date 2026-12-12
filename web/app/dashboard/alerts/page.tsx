@@ -1,11 +1,12 @@
 "use client"
 
-import { CheckIcon, CopyIcon, Loader2Icon, SendIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, DownloadIcon, LinkIcon, Loader2Icon, SendIcon, Trash2Icon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { EndTag, PageHeader, Panel, SideTag, Tag } from "@/components/dash/bits"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { useNihility } from "@/lib/client/store"
 import { formatDay } from "@/lib/rules"
@@ -116,10 +117,121 @@ function TelegramPanel() {
   )
 }
 
+function SettingsPanel() {
+  const settings = useNihility((s) => s.profile?.settings)
+  const save = useNihility((s) => s.saveSettings)
+  const busy = useNihility((s) => Boolean(s.busy.settings))
+  if (!settings) return null
+  const update = async (patch: Partial<typeof settings>) => {
+    try {
+      await save({ ...settings, ...patch })
+    } catch (err) {
+      toast.add({ title: "Not saved", description: (err as Error).message, type: "error" })
+    }
+  }
+  const DIGEST = [
+    { v: "daily", label: "Daily" },
+    { v: "weekly", label: "Mondays" },
+    { v: "off", label: "Off" },
+  ] as const
+  return (
+    <Panel title="What to send">
+      <div className="flex flex-col gap-2">
+        <span className="text-sm">Digest of where your reasons stand</span>
+        <div className="flex gap-2" role="radiogroup" aria-label="Digest">
+          {DIGEST.map((d) => (
+            <Button key={d.v} size="sm" variant={settings.digest === d.v ? "default" : "outline"} role="radio" aria-checked={settings.digest === d.v} disabled={busy} onClick={() => update({ digest: d.v })}>
+              {d.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <label className="flex items-start justify-between gap-4 border-t pt-4">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm">Early warning</span>
+          <span className="text-xs text-muted-foreground">When a quarter or more of the traders still on a reason's side close or flip in a day, before the reason ends</span>
+        </span>
+        <Switch checked={settings.earlyWarnings} disabled={busy} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warning" />
+      </label>
+      <label className="flex items-start justify-between gap-4 border-t pt-4">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm">Moves by traders you follow</span>
+          <span className="text-xs text-muted-foreground">Opens, adds, trims and closes, once a day</span>
+        </span>
+        <Switch checked={settings.followMoves} disabled={busy} onCheckedChange={(v) => update({ followMoves: Boolean(v) })} aria-label="Moves by traders you follow" />
+      </label>
+      <p className="text-xs text-muted-foreground">An end or a reopen of a reason you hold is always sent.</p>
+    </Panel>
+  )
+}
+
+function FollowsPanel() {
+  const follows = useNihility((s) => s.profile?.follows)
+  const unfollow = useNihility((s) => s.unfollow)
+  if (!follows) return null
+  return (
+    <Panel title={`Traders you follow (${follows.length})`}>
+      {follows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Follow a trader from a reason's backer list or the scoreboard.</p>
+      ) : (
+        <ul className="flex flex-col divide-y">
+          {follows.map((f) => (
+            <li key={f.traderId} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+              <span className="text-sm font-medium">{f.traderName}</span>
+              <Button size="icon-sm" variant="ghost" aria-label={`Unfollow ${f.traderName}`} onClick={() => unfollow(f.traderId).catch((e) => toast.add({ title: "Not changed", description: (e as Error).message, type: "error" }))}>
+                <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+function DataPanel() {
+  const exportData = useNihility((s) => s.exportData)
+  const deleteAll = useNihility((s) => s.deleteAll)
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <Panel title="Your data">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => exportData().catch((e) => toast.add({ title: "Export failed", description: (e as Error).message, type: "error" }))}>
+          <DownloadIcon />
+          Download as JSON
+        </Button>
+        {confirm ? (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={async () => {
+              try {
+                await deleteAll()
+                setConfirm(false)
+                toast.add({ title: "Everything deleted", description: "You start fresh with a new key.", type: "info" })
+              } catch (e) {
+                toast.add({ title: "Not deleted", description: (e as Error).message, type: "error" })
+              }
+            }}
+          >
+            <Trash2Icon />
+            Yes, delete everything
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setConfirm(true)}>
+            Delete everything
+          </Button>
+        )}
+      </div>
+    </Panel>
+  )
+}
+
 function KeyPanel() {
   const key = useNihility((s) => s.key)
   const restore = useNihility((s) => s.restoreKey)
   const [copied, setCopied] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   const [value, setValue] = useState("")
   return (
     <Panel title="Your key">
@@ -140,6 +252,20 @@ function KeyPanel() {
           {copied ? <CheckIcon /> : <CopyIcon />}
         </Button>
       </div>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="w-fit"
+        disabled={!key}
+        onClick={async () => {
+          await navigator.clipboard.writeText(`${location.origin}/dashboard#key=${key}`)
+          setLinkCopied(true)
+          setTimeout(() => setLinkCopied(false), 1500)
+        }}
+      >
+        {linkCopied ? <CheckIcon /> : <LinkIcon />}
+        {linkCopied ? "Link copied" : "Copy a link that opens your list on another device"}
+      </Button>
       <form
         className="flex gap-2"
         onSubmit={async (e) => {
@@ -172,6 +298,7 @@ export default function AlertsPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <TelegramPanel />
+          <SettingsPanel />
           <Panel title={`Followed reasons (${adoptions.length})`}>
             {adoptions.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing followed yet. Pick a reason on any holding.</p>
@@ -213,7 +340,9 @@ export default function AlertsPage() {
               </div>
             </dl>
           </Panel>
+          <FollowsPanel />
           <KeyPanel />
+          <DataPanel />
         </div>
       </div>
     </>

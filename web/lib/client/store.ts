@@ -51,6 +51,12 @@ interface State {
   telegramLink: () => Promise<string>
   telegramUnlink: () => Promise<void>
   telegramTest: () => Promise<void>
+  saveSettings: (v: ProfileView["settings"]) => Promise<void>
+  saveNote: (assetId: number, body: string, reviewOn: string | null) => Promise<void>
+  follow: (traderId: number) => Promise<void>
+  unfollow: (traderId: number) => Promise<void>
+  exportData: () => Promise<void>
+  deleteAll: () => Promise<void>
   restoreKey: (key: string) => Promise<void>
 }
 
@@ -85,6 +91,11 @@ export const useNihility = create<State>((set, get) => {
         .then((status) => set({ status }))
         .catch(() => set({ status: null }))
       try {
+        const fromLink = new URLSearchParams(location.hash.slice(1)).get("key")
+        if (fromLink && /^[A-Za-z0-9_-]{43}$/.test(fromLink)) {
+          localStorage.setItem(KEY, fromLink)
+          history.replaceState(null, "", location.pathname + location.search)
+        }
         let key = localStorage.getItem(KEY)
         if (!key) {
           key = (await api<{ key: string }>("/api/me", { method: "POST" })).key
@@ -157,6 +168,45 @@ export const useNihility = create<State>((set, get) => {
       withBusy("tgtest", async () => {
         await api("/api/me/telegram/test", { method: "POST", key: get().key })
       }),
+
+    saveSettings: (v) =>
+      withBusy("settings", async () => {
+        set({ profile: await api<ProfileView>("/api/me/settings", { method: "PUT", key: get().key, body: JSON.stringify(v) }) })
+      }),
+
+    saveNote: (assetId, body, reviewOn) =>
+      withBusy(`n:${assetId}`, async () => {
+        set({ profile: await api<ProfileView>("/api/me/notes", { method: "PUT", key: get().key, body: JSON.stringify({ assetId, body, reviewOn }) }) })
+      }),
+
+    follow: (traderId) =>
+      withBusy(`f:${traderId}`, async () => {
+        set({ profile: await api<ProfileView>("/api/me/follows", { method: "POST", key: get().key, body: JSON.stringify({ traderId }) }) })
+      }),
+
+    unfollow: (traderId) =>
+      withBusy(`f:${traderId}`, async () => {
+        set({ profile: await api<ProfileView>(`/api/me/follows?traderId=${traderId}`, { method: "DELETE", key: get().key }) })
+      }),
+
+    async exportData() {
+      const res = await fetch("/api/me/export", { headers: { "x-nihility-key": get().key ?? "" } })
+      if (!res.ok) throw new ApiFail(res.status, "EXPORT", "Export failed")
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement("a")
+      a.href = url
+      a.download = "nihility-export.json"
+      a.click()
+      URL.revokeObjectURL(url)
+    },
+
+    async deleteAll() {
+      await api("/api/me/export", { method: "DELETE", key: get().key })
+      localStorage.removeItem(KEY)
+      started = false
+      set({ key: null, profile: null })
+      await get().init()
+    },
 
     async restoreKey(key: string) {
       const trimmed = key.trim()
