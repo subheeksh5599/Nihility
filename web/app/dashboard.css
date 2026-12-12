@@ -1,0 +1,190 @@
+/* Hallmark · app screen · theme: custom (derived from the landing: white page, ink #0a0a0a, cobalt #1e468c from its gradient) · genre: modern-minimal · signature: the dashed "proven wrong if" tripwire · nav: sidebar */
+/* critique: chrome stays graphite and quiet; colour lives only in the long/short marks, the still-holding split and the one cobalt accent for the current choice */
+/* waive F18: sidebar-gap and sidebar-trigger slots come from the shadcn sidebar primitive and stay structural */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "./styles/shadcn-variants.css";
+@source "../components";
+@source "../app/dashboard";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/Geist-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/Geist-Medium.woff2") format("woff2");
+  font-weight: 500 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/GeistMono-Regular.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-figures);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-long: var(--long);
+  --color-long-soft: var(--long-soft);
+  --color-short: var(--short);
+  --color-short-soft: var(--short-soft);
+  --color-page: var(--page);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
+  --font-ui: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-figures: "Geist Mono", ui-monospace, monospace;
+  /* graphite ramp, a hair cool */
+  --background: #ffffff;
+  --page: #f6f6f7;
+  --foreground: #0d0e10;
+  --card: #ffffff;
+  --card-foreground: #0d0e10;
+  --popover: #ffffff;
+  --popover-foreground: #0d0e10;
+  --primary: #16161d;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f0f2;
+  --secondary-foreground: #16161d;
+  --muted: #f0f0f2;
+  --muted-foreground: #5d5f66;
+  --accent: #eef0f4;
+  --accent-foreground: #16161d;
+  --destructive: #b42318;
+  --border: #e4e4e8;
+  --input: #8e9099;
+  --ring: #1e468c;
+  /* the one accent: the landing's cobalt */
+  --signal: #1e468c;
+  --signal-soft: #e8edf6;
+  --long: #1d6b46;
+  --long-soft: #e6f2ec;
+  --short: #a3352a;
+  --short-soft: #f7e9e7;
+  --chart-1: #1e468c;
+  --chart-2: #9ea3ad;
+  --sidebar: #f6f6f7;
+  --sidebar-foreground: #16161d;
+  --sidebar-primary: #16161d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebebee;
+  --sidebar-accent-foreground: #0d0e10;
+  --sidebar-border: #e4e4e8;
+  --sidebar-ring: #1e468c;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  html {
+    font-family: var(--font-ui);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    transition: none;
+  }
+}
+
+@utility num {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
+/* The signature: the condition that would prove a reason wrong sits under a dashed tripwire. */
+@utility tripwire {
+  border-top: 1px dashed color-mix(in oklab, var(--signal) 55%, transparent);
+  padding-top: 12px;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@utility rise {
+  animation: rise-in 220ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
