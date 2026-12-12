@@ -225,3 +225,37 @@ export function weakening(before: number | null | undefined, now: number): boole
   if (before == null || before <= 0) return false
   return before - now >= 2 && (before - now) / before >= 0.25
 }
+
+/**
+ * Funds and quote symbols that track an asset Centaur already lists, so pasting VOO
+ * follows the S&P 500's reasons. Asset ids are Centaur's: 839 S&P 500, 848 QQQ (Nasdaq 100),
+ * 836 Russell 2000, 86 gold, 723 silver, 1 bitcoin, 10 ether.
+ */
+export const TRACKS: Record<string, { assetId: number; tracks: string }> = {
+  VOO: { assetId: 839, tracks: "S&P 500" },
+  SPY: { assetId: 839, tracks: "S&P 500" },
+  IVV: { assetId: 839, tracks: "S&P 500" },
+  SPLG: { assetId: 839, tracks: "S&P 500" },
+  SPX: { assetId: 839, tracks: "S&P 500" },
+  US500: { assetId: 839, tracks: "S&P 500" },
+  QQQM: { assetId: 848, tracks: "Nasdaq 100" },
+  NDX: { assetId: 848, tracks: "Nasdaq 100" },
+  NAS100: { assetId: 848, tracks: "Nasdaq 100" },
+  IWM: { assetId: 836, tracks: "Russell 2000" },
+  RUT: { assetId: 836, tracks: "Russell 2000" },
+  GLD: { assetId: 86, tracks: "gold" },
+  IAU: { assetId: 86, tracks: "gold" },
+  GLDM: { assetId: 86, tracks: "gold" },
+  XAUUSD: { assetId: 86, tracks: "gold" },
+  XAGUSD: { assetId: 723, tracks: "silver" },
+  IBIT: { assetId: 1, tracks: "bitcoin" },
+  FBTC: { assetId: 1, tracks: "bitcoin" },
+  GBTC: { assetId: 1, tracks: "bitcoin" },
+  BTCUSD: { assetId: 1, tracks: "bitcoin" },
+  ETHA: { assetId: 10, tracks: "ether" },
+  ETHUSD: { assetId: 10, tracks: "ether" },
+}
+
+export function trackedBy(ticker: string) {
+  return TRACKS[ticker.trim().replace(/^\$/, "").toUpperCase()] ?? null
+}
