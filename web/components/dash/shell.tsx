@@ -117,5 +117,5 @@ function HeaderNote() {
   const status = useNihility((s) => s.status)
   if (!status) return <span className="text-sm text-muted-foreground">Reading status</span>
   if (!status.centaur) return <span className="text-sm text-destructive">Live data is off: the server has no Centaur key</span>
-  return <span className="text-sm text-muted-foreground">Live reasons from traders with positions, updated once a day</span>
+  return <span className="truncate text-sm text-muted-foreground"><span className="sm:hidden">Updated once a day</span><span className="hidden sm:inline">Live reasons from traders with positions, updated once a day</span></span>
 }

@@ -125,8 +125,8 @@ export default function EndedPage() {
       ) : (
         <>
           <Totals key={holdings.map((h) => h.assetId).join(",")} ids={holdings.map((h) => h.assetId)} />
-          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
-            <TabsList className="flex-wrap">
+          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="max-w-full overflow-x-auto">
+            <TabsList>
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="invalidated">Proven wrong</TabsTrigger>
               <TabsTrigger value="played_out">Played out</TabsTrigger>
