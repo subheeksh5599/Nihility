@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server"
+
+import { db } from "@/lib/db"
+import { endLabel, formatDay } from "@/lib/rules"
+import { sameSecret } from "@/lib/signature"
+import { esc, reasonLink, sendMessage, siteUrl } from "@/lib/telegram"
+
+export const dynamic = "force-dynamic"
+
+interface Update {
+  message?: { chat: { id: number; type: string }; from?: { username?: string }; text?: string }
+}
+
+const HELP = [
+  "<b>Nihility</b> tells you the day a reason you hold is proven wrong.",
+  "",
+  `Pick your reasons at ${siteUrl()}/dashboard, then press Connect Telegram on the Alerts page.`,
+  "",
+  "/status lists your reasons and where each stands",
+  "/stop stops all messages",
+].join("\n")
+
+export async function POST(req: Request) {
+  if (!sameSecret(req.headers.get("x-telegram-bot-api-secret-token"), process.env.TELEGRAM_WEBHOOK_SECRET)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 })
+  }
+  const update = (await req.json().catch(() => ({}))) as Update
+  const msg = update.message
+  if (!msg?.text || msg.chat.type !== "private") return NextResponse.json({ ok: true })
+  const chatId = msg.chat.id
+  const text = msg.text.trim()
+  const sql = db()
+
+  try {
+    if (text.startsWith("/start")) {
+      const code = text.split(/\s+/)[1] ?? ""
+      if (!/^[A-Za-z0-9_-]{16}$/.test(code)) {
+        await sendMessage(chatId, HELP)
+        return NextResponse.json({ ok: true })
+      }
+      const link = await sql`DELETE FROM telegram_links WHERE code = ${code} AND created_at > now() - interval '1 hour' RETURNING profile_id`
+      if (!link.length) {
+        await sendMessage(chatId, "That link has expired or was already used. Press Connect Telegram on the Alerts page again.")
+        return NextResponse.json({ ok: true })
+      }
+      const profileId = String(link[0].profile_id)
+      await sql`DELETE FROM telegram_chats WHERE chat_id = ${chatId} AND profile_id <> ${profileId}`
+      await sql`INSERT INTO telegram_chats (profile_id, chat_id, username) VALUES (${profileId}, ${chatId}, ${msg.from?.username ?? null})
+        ON CONFLICT (profile_id) DO UPDATE SET chat_id = EXCLUDED.chat_id, username = EXCLUDED.username, linked_at = now()`
+      const n = await sql`SELECT count(*)::int AS n FROM adoptions WHERE profile_id = ${profileId}`
+      await sendMessage(
+        chatId,
+        `Connected. You will hear from me when one of your ${n[0].n} reason${n[0].n === 1 ? "" : "s"} ends or reads live again, and once a day with where they stand.\n\n/status to see them now, /stop to stop.`
+      )
+    } else if (text.startsWith("/stop")) {
+      await sql`DELETE FROM telegram_chats WHERE chat_id = ${chatId}`
+      await sendMessage(chatId, "Stopped. Nothing more will be sent. Connect again from the Alerts page at any time.")
+    } else if (text.startsWith("/status")) {
+      const rows = await sql`SELECT a.thesis_id, a.title, a.last_state, a.last_reason, a.last_end_at FROM adoptions a
+        JOIN telegram_chats c ON c.profile_id = a.profile_id WHERE c.chat_id = ${chatId} ORDER BY a.adopted_at`
+      if (!rows.length) {
+        await sendMessage(chatId, "No reasons picked yet, or this chat is not connected. " + HELP)
+      } else {
+        const lines = rows.map(
+          (r) =>
+            `• <a href="${reasonLink(Number(r.thesis_id))}">${esc(String(r.title))}</a>: ${
+              r.last_state === "ended" ? esc(`${endLabel(r.last_reason as string)} as of ${formatDay(r.last_end_at as string)}`) : "live"
+            }`
+        )
+        await sendMessage(chatId, ["<b>Your reasons</b>", "", ...lines].join("\n"))
+      }
+    } else {
+      await sendMessage(chatId, HELP)
+    }
+  } catch (err) {
+    console.error("telegram webhook", (err as Error).message)
+  }
+  return NextResponse.json({ ok: true })
+}
