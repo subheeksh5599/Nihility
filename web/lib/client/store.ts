@@ -49,6 +49,7 @@ interface State {
   unadopt: (thesisId: number) => Promise<void>
   telegramLink: () => Promise<string>
   telegramUnlink: () => Promise<void>
+  telegramTest: () => Promise<void>
   restoreKey: (key: string) => Promise<void>
 }
 
@@ -139,6 +140,11 @@ export const useNihility = create<State>((set, get) => {
       withBusy("tg", async () => {
         const profile = await api<ProfileView>("/api/me/telegram", { method: "DELETE", key: get().key })
         set({ profile })
+      }),
+
+    telegramTest: () =>
+      withBusy("tgtest", async () => {
+        await api("/api/me/telegram/test", { method: "POST", key: get().key })
       }),
 
     async restoreKey(key: string) {

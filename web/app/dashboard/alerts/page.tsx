@@ -17,6 +17,8 @@ function TelegramPanel() {
   const unlink = useNihility((s) => s.telegramUnlink)
   const refresh = useNihility((s) => s.refresh)
   const busy = useNihility((s) => Boolean(s.busy.tg))
+  const testing = useNihility((s) => Boolean(s.busy.tgtest))
+  const sendTest = useNihility((s) => s.telegramTest)
   const [waiting, setWaiting] = useState(false)
   const poll = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -69,9 +71,24 @@ function TelegramPanel() {
         <p className="text-sm">
           Connected{profile.telegram.username ? ` as @${profile.telegram.username}` : ""} since {formatDay(profile.telegram.linkedAt)}. Messages come from @{status.telegram.username}.
         </p>
+        <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          disabled={testing}
+          onClick={async () => {
+            try {
+              await sendTest()
+              toast.add({ title: "Test message sent", description: "Check Telegram.", type: "success" })
+            } catch (err) {
+              toast.add({ title: "Not sent", description: (err as Error).message, type: "error" })
+            }
+          }}
+        >
+          {testing ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+          Send a test message
+        </Button>
         <Button
           variant="outline"
-          className="w-fit"
           disabled={busy}
           onClick={async () => {
             try {
@@ -84,6 +101,7 @@ function TelegramPanel() {
         >
           Disconnect
         </Button>
+        </div>
       </Panel>
     )
   }
