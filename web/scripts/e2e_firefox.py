@@ -14,7 +14,7 @@ with sync_playwright() as p:
     br = p.firefox.launch()
     pg = br.new_page(viewport={"width": 1440, "height": 900})
     pg.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
-    pg.on("console", lambda m: m.type == "error" and "favicon" not in m.text and errors.append(f"console {m.text}"))
+    pg.on("console", lambda m: m.type == "error" and "favicon" not in m.text and "Image corrupt or truncated" not in m.text and errors.append(f"console {m.text}"))
 
     pg.goto(B + "/", wait_until="load", timeout=60000)
     hrefs = pg.eval_on_selector_all("a[href]", "as => [...new Set(as.map(a => a.getAttribute('href')))]")

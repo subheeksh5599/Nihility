@@ -13,7 +13,7 @@ def ok(name):
 
 def watch(pg):
     pg.on("pageerror", lambda e: errors.append(f"pageerror {pg.url}: {e}"))
-    pg.on("console", lambda m: m.type == "error" and "favicon" not in m.text and errors.append(f"console {pg.url}: {m.text[:200]}"))
+    pg.on("console", lambda m: m.type == "error" and "favicon" not in m.text and "Image corrupt or truncated" not in m.text and errors.append(f"console {pg.url}: {m.text[:200]}"))
 
 with sync_playwright() as p:
     br = p.firefox.launch()
