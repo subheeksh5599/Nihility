@@ -77,12 +77,14 @@ export interface ProfileView {
   settings: { digest: "daily" | "weekly" | "off"; earlyWarnings: boolean; followMoves: boolean }
   notes: { assetId: number; body: string; reviewOn: string | null; updatedAt: string }[]
   follows: { traderId: number; traderName: string; followedAt: string }[]
+  email: { address: string; confirmed: boolean; confirmedAt: string | null; sentAt: string | null } | null
 }
 
 export interface StatusView {
   centaur: boolean
   database: boolean
   telegram: { configured: boolean; username: string | null }
+  email: { configured: boolean }
   webhook: { secretSet: boolean; lastDelivery: string | null }
   dailyRun: { lastRun: string | null; summary: Record<string, unknown> | null }
 }

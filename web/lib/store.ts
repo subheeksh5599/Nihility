@@ -15,14 +15,16 @@ export async function ensureProfile(key: string): Promise<string> {
 
 export async function profileView(id: string): Promise<ProfileView> {
   const sql = db()
-  const [holdings, adoptions, chats, settings, notes, follows] = await Promise.all([
+  const [holdings, adoptions, chats, settings, notes, follows, emails] = await Promise.all([
     sql`SELECT asset_id, symbol, name, logo_url, added_at FROM holdings WHERE profile_id = ${id} ORDER BY added_at`,
     sql`SELECT * FROM adoptions WHERE profile_id = ${id} ORDER BY adopted_at`,
     sql`SELECT username, linked_at FROM telegram_chats WHERE profile_id = ${id}`,
     sql`SELECT digest, early_warnings, follow_moves FROM settings WHERE profile_id = ${id}`,
     sql`SELECT asset_id, body, review_on::text AS review_on, updated_at FROM notes WHERE profile_id = ${id} ORDER BY updated_at`,
     sql`SELECT trader_id, trader_name, followed_at FROM follows WHERE profile_id = ${id} ORDER BY followed_at`,
+    sql`SELECT email, confirmed_at, confirm_sent_at FROM email_subs WHERE profile_id = ${id}`,
   ])
+  const em = emails[0] as Row | undefined
   const st = settings[0] as Row | undefined
   const day = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10))
   return {
@@ -47,6 +49,7 @@ export async function profileView(id: string): Promise<ProfileView> {
     },
     notes: notes.map((n: Row) => ({ assetId: Number(n.asset_id), body: String(n.body), reviewOn: day(n.review_on), updatedAt: iso(n.updated_at)! })),
     follows: follows.map((f: Row) => ({ traderId: Number(f.trader_id), traderName: String(f.trader_name), followedAt: iso(f.followed_at)! })),
+    email: em ? { address: String(em.email), confirmed: em.confirmed_at != null, confirmedAt: iso(em.confirmed_at), sentAt: iso(em.confirm_sent_at) } : null,
   }
 }
 
@@ -111,6 +114,7 @@ export async function statusView(): Promise<StatusView> {
     centaur: Boolean(process.env.CENTAUR_API_KEY),
     database: hasDb,
     telegram: { configured: Boolean(process.env.TELEGRAM_BOT_TOKEN), username: await botUsername() },
+    email: { configured: Boolean(process.env.BREVO_API_KEY && process.env.EMAIL_FROM) },
     webhook: { secretSet: Boolean(process.env.CENTAUR_WEBHOOK_SECRET), lastDelivery },
     dailyRun: { lastRun, summary },
   }
@@ -151,4 +155,44 @@ export async function exportData(id: string) {
 
 export async function deleteProfile(id: string) {
   await db()`DELETE FROM profiles WHERE id = ${id}`
+}
+
+/** Sets (or changes) the address; returns the plain confirm token to mail. Confirmation resets on a change. */
+export async function setEmail(id: string, email: string, confirmToken: string, unsubToken: string) {
+  const sql = db()
+  const prior = await sql`SELECT email, confirmed_at, confirm_sent_at FROM email_subs WHERE profile_id = ${id}`
+  const same = prior.length > 0 && String(prior[0].email).toLowerCase() === email.toLowerCase()
+  const hash = profileIdFor(confirmToken)
+  if (same && prior[0].confirmed_at) return { already: true as const }
+  await sql`INSERT INTO email_subs (profile_id, email, confirm_hash, confirm_sent_at, confirmed_at, unsub_token)
+    VALUES (${id}, ${email}, ${hash}, now(), NULL, ${unsubToken})
+    ON CONFLICT (profile_id) DO UPDATE SET email = EXCLUDED.email, confirm_hash = EXCLUDED.confirm_hash, confirm_sent_at = now(), confirmed_at = NULL, unsub_token = EXCLUDED.unsub_token`
+  return { already: false as const }
+}
+
+/** Seconds since the last confirmation email for this profile, or null. */
+export async function lastConfirmSent(id: string): Promise<number | null> {
+  const r = await db()`SELECT extract(epoch FROM now() - confirm_sent_at)::int AS s FROM email_subs WHERE profile_id = ${id}`
+  return r.length && r[0].s != null ? Number(r[0].s) : null
+}
+
+export async function confirmEmail(token: string): Promise<boolean> {
+  const hash = profileIdFor(token)
+  const r = await db()`UPDATE email_subs SET confirmed_at = now(), confirm_hash = NULL
+    WHERE confirm_hash = ${hash} AND confirm_sent_at > now() - interval '7 days' RETURNING profile_id`
+  return r.length > 0
+}
+
+export async function unsubscribe(token: string): Promise<boolean> {
+  const r = await db()`DELETE FROM email_subs WHERE unsub_token = ${token} RETURNING profile_id`
+  return r.length > 0
+}
+
+export async function removeEmail(id: string) {
+  await db()`DELETE FROM email_subs WHERE profile_id = ${id}`
+}
+
+export async function emailFor(id: string) {
+  const r = await db()`SELECT email, confirmed_at, unsub_token FROM email_subs WHERE profile_id = ${id}`
+  return (r[0] as Row | undefined) ?? null
 }
