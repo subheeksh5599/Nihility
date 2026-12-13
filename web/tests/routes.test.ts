@@ -11,7 +11,7 @@ const state = {
   holdings: [] as { assetId: number; symbol: string; name: string; logoUrl: string | null }[],
   notes: [] as { assetId: number; body: string; reviewOn: string | null }[],
   follows: [] as { traderId: number; traderName: string }[],
-  settings: { digest: "daily", earlyWarnings: true, followMoves: true },
+  settings: { digest: "changes", earlyWarnings: true, followMoves: true, hour: 9, tz: "UTC" } as Record<string, unknown>,
   events: new Set<string>(),
   notified: [] as string[],
   sql: [] as string[],
@@ -101,7 +101,7 @@ beforeEach(() => {
   state.holdings = []
   state.notes = []
   state.follows = []
-  state.settings = { digest: "daily", earlyWarnings: true, followMoves: true }
+  state.settings = { digest: "changes", earlyWarnings: true, followMoves: true, hour: 9, tz: "UTC" }
   state.events.clear()
   state.notified = []
   state.sql = []
@@ -181,15 +181,23 @@ describe("PUT /api/me/notes", () => {
 // ---- settings --------------------------------------------------------------
 describe("PUT /api/me/settings", () => {
   const put = (b: unknown) => settingsPut(req("/x", { method: "PUT", body: JSON.stringify(b) })).then(body)
-  it("saves each digest choice", async () => {
-    for (const digest of ["daily", "weekly", "off"]) {
-      expect((await put({ digest, earlyWarnings: false, followMoves: true })).json.settings).toEqual({ digest, earlyWarnings: false, followMoves: true })
+  const ok = { digest: "changes", earlyWarnings: true, followMoves: true, hour: 9, tz: "Asia/Kolkata" }
+  it("saves each round-up mode with the holder's hour and time zone", async () => {
+    for (const digest of ["changes", "weekly", "off"]) {
+      expect((await put({ ...ok, digest, hour: 21 })).json.settings).toEqual({ ...ok, digest, hour: 21 })
     }
   })
   it.each([
-    [{ digest: "hourly", earlyWarnings: true, followMoves: true }, "BAD_DIGEST"],
-    [{ digest: "daily", earlyWarnings: "yes", followMoves: true }, "BAD_FLAGS"],
-    [{ digest: "daily", earlyWarnings: true }, "BAD_FLAGS"],
+    [{ ...ok, digest: "daily" }, "BAD_DIGEST"],
+    [{ ...ok, digest: "hourly" }, "BAD_DIGEST"],
+    [{ ...ok, earlyWarnings: "yes" }, "BAD_FLAGS"],
+    [{ ...ok, followMoves: undefined }, "BAD_FLAGS"],
+    [{ ...ok, hour: 24 }, "BAD_HOUR"],
+    [{ ...ok, hour: -1 }, "BAD_HOUR"],
+    [{ ...ok, hour: 9.5 }, "BAD_HOUR"],
+    [{ ...ok, hour: "9" }, "BAD_HOUR"],
+    [{ ...ok, tz: "Mars/Olympus" }, "BAD_TZ"],
+    [{ ...ok, tz: 5 }, "BAD_TZ"],
   ])("refuses %j with %s", async (b, code) => {
     expect((await put(b)).json.code).toBe(code)
   })

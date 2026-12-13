@@ -55,7 +55,7 @@ vi.mock("@/lib/centaur/client", async (orig) => ({
   assetsByIds: vi.fn(async (ids: number[]) => ids.map((id) => ({ id, symbol: id === 1 ? "BTC" : `A${id}`, name: "x", logoUrl: null }))),
 }))
 
-const { dailyCheck, sendDigests, sendFollowedMoves, sendNoteReminders } = await import("@/lib/alerts")
+const { dailyCheck, sendRoundups, sendFollowedMoves, sendNoteReminders } = await import("@/lib/alerts")
 
 beforeEach(() => {
   sent.length = 0
@@ -68,13 +68,27 @@ beforeEach(() => {
   process.env.NIHILITY_SITE_URL = "https://nihility.test"
 })
 
+// a fake `pending` table: queue() inserts, and a key queues once
+const pendingKeys = new Map<string, { profile: string; kind: string; line: string }>()
+const pendingRoute: [RegExp, (v: unknown[]) => Row[]] = [
+  /INSERT INTO pending/,
+  (v) => {
+    const k = `${v[0]}|${v[1]}`
+    if (pendingKeys.has(k)) return []
+    pendingKeys.set(k, { profile: String(v[0]), kind: String(v[2]), line: String(v[3]) })
+    return [{ key: v[1] }]
+  },
+]
+beforeEach(() => pendingKeys.clear())
+
 describe("early warning in the daily check", () => {
-  const setup = (yesterday: number | null, adopters: Row[] = [{ profile_id: "p1", chat_id: "100" }]) => {
+  const setup = (yesterday: number | null, adopters: Row[] = [{ profile_id: "p1" }]) => {
     routes = [
       [/SELECT thesis_id, max\(last_state\)/, () => [{ thesis_id: 7251, last_state: "live" }]],
       [/SELECT holders_on_side FROM snapshots/, () => (yesterday == null ? [] : [{ holders_on_side: yesterday }])],
       [/SELECT DISTINCT last_state FROM adoptions/, () => [{ last_state: "live" }]],
       [/coalesce\(st\.early_warnings, true\)/, () => adopters],
+      pendingRoute,
     ]
   }
   it("warns when holders on the side fall from 8 to 4, and stores today's count", async () => {
@@ -82,11 +96,19 @@ describe("early warning in the daily check", () => {
     detail = thesis({ holders: 4 })
     const s = await dailyCheck()
     expect(s.warnings).toBe(1)
-    expect(sent[0].chat).toBe("100")
-    expect(sent[0].html).toContain("went from 8 to 4")
-    expect(sent[0].html).toContain("Bitcoin &lt;rebounds&gt;")
+    const w = [...pendingKeys.values()][0]
+    expect(w).toMatchObject({ profile: "p1", kind: "warning" })
+    expect(w.line).toContain("went from 8 to 4")
+    expect(w.line).toContain("Bitcoin &lt;rebounds&gt;")
     const snap = queries.find((q) => q.text.startsWith("INSERT INTO snapshots"))!
     expect(snap.values).toContain(4)
+  })
+  it("sends nothing at once: a warning waits for the holder's own hour", async () => {
+    setup(8)
+    detail = thesis({ holders: 2 })
+    await dailyCheck()
+    expect(sent).toHaveLength(0)
+    expect(mailed).toHaveLength(0)
   })
   it("stays quiet on a small drop, on the first read and on an ended reason", async () => {
     setup(8)
@@ -98,57 +120,45 @@ describe("early warning in the daily check", () => {
     setup(8)
     detail = thesis({ holders: 1, end: { at: "2026-12-12T00:00:00Z", reason: "invalidated" } })
     expect((await dailyCheck()).warnings).toBe(0)
-    expect(sent.filter((m) => m.html.includes("Early warning"))).toHaveLength(0)
+    expect(pendingKeys.size).toBe(0)
   })
-  it("records a failed send instead of throwing, so the run carries on", async () => {
-    setup(8, [
-      { profile_id: "p1", chat_id: "100" },
-      { profile_id: "p2", chat_id: "200" },
-    ])
-    failChat = "100"
-    detail = thesis({ holders: 2 })
-    const s = await dailyCheck()
-    expect(s.warnings).toBe(1)
-    expect(s.errors).toBe(0)
-    const failed = queries.find((q) => q.text.includes("ok, error") && q.values.includes("p1"))
-    expect(failed?.values.join(" ")).toContain("blocked")
-  })
-  it("uses a per-day event id so a second run the same day does not repeat", async () => {
+  it("queues a warning once per reason per day, however often the job runs", async () => {
     setup(8)
     detail = thesis({ holders: 2 })
-    await dailyCheck()
-    const q = queries.find((x) => /coalesce\(st\.early_warnings/.test(x.text))!
-    expect(q.values[0]).toMatch(/^warn:7251:\d{4}-\d{2}-\d{2}$/)
-    expect(q.text).toContain("n.event_id IS NULL")
+    expect((await dailyCheck()).warnings).toBe(1)
+    expect((await dailyCheck()).warnings).toBe(0)
+    expect([...pendingKeys.keys()]).toEqual([expect.stringMatching(/^p1\|warn:7251:\d{4}-\d{2}-\d{2}$/)])
   })
 })
 
 describe("moves by followed traders", () => {
-  it("sends one message per chat listing opens and closes, skipping other event types", async () => {
+  it("queues opens and closes for each follower, skipping other event types", async () => {
     routes = [
       [/FROM follows f LEFT JOIN trader_cursor/, () => [{ trader_id: 5, trader_name: "Ann", seen_until: null }]],
-      [/array_agg\(f\.trader_id\)/, () => [{ profile_id: "p1", chat_id: "100", ids: [5] }]],
+      [/array_agg\(f\.trader_id\)/, () => [{ profile_id: "p1", ids: [5] }]],
+      pendingRoute,
     ]
     const now = new Date().toISOString()
     events.push(
-      { traderId: 5, type: "open", direction: "long", assetId: 1, price: 90000, timeOfEvent: now },
-      { traderId: 5, type: "close", direction: "short", assetId: 2, price: null, timeOfEvent: now },
-      { traderId: 5, type: "comment", direction: null, assetId: 1, price: null, timeOfEvent: now }
+      { id: 11, traderId: 5, type: "open", direction: "long", assetId: 1, price: 90000, timeOfEvent: now },
+      { id: 12, traderId: 5, type: "close", direction: "short", assetId: 2, price: null, timeOfEvent: now },
+      { id: 13, traderId: 5, type: "comment", direction: null, assetId: 1, price: null, timeOfEvent: now }
     )
-    const r = await sendFollowedMoves()
-    expect(r).toEqual({ moves: 2, moveMessages: 1 })
-    expect(sent[0].html).toContain("Ann opened a long on BTC at 90000")
-    expect(sent[0].html).toContain("Ann closed a short on A2")
+    expect(await sendFollowedMoves()).toEqual({ moves: 2, moveMessages: 2 })
+    const lines = [...pendingKeys.values()].map((x) => x.line)
+    expect(lines[0]).toContain("Ann opened a long on BTC at 90000")
+    expect(lines[1]).toContain("Ann closed a short on A2")
+    expect(sent).toHaveLength(0)
     expect(queries.some((q) => q.text.startsWith("INSERT INTO trader_cursor"))).toBe(true)
   })
   it("ignores events from before the stored cursor", async () => {
     routes = [
       [/FROM follows f LEFT JOIN trader_cursor/, () => [{ trader_id: 5, trader_name: "Ann", seen_until: "2026-12-12T10:00:00Z" }]],
-      [/array_agg/, () => [{ profile_id: "p1", chat_id: "100", ids: [5] }]],
+      [/array_agg/, () => [{ profile_id: "p1", ids: [5] }]],
+      pendingRoute,
     ]
-    events.push({ traderId: 5, type: "open", direction: "long", assetId: 1, price: 1, timeOfEvent: "2026-12-12T09:00:00Z" })
+    events.push({ id: 1, traderId: 5, type: "open", direction: "long", assetId: 1, price: 1, timeOfEvent: "2026-12-12T09:00:00Z" })
     expect(await sendFollowedMoves()).toEqual({ moves: 0, moveMessages: 0 })
-    expect(sent).toHaveLength(0)
   })
   it("does nothing without follows", async () => {
     expect(await sendFollowedMoves()).toEqual({ moves: 0, moveMessages: 0 })
@@ -156,66 +166,106 @@ describe("moves by followed traders", () => {
 })
 
 describe("own-reason reminders", () => {
-  it("sends the holder's own words back on the review date and marks it reminded", async () => {
-    routes = [[/FROM notes n/, () => [{ profile_id: "p1", asset_id: 822, body: "AI <capex>", name: "NVIDIA", chat_id: "100" }]]]
+  it("queues the holder's own words for their round-up on the review date and marks it", async () => {
+    routes = [[/FROM notes n/, () => [{ profile_id: "p1", asset_id: 822, body: "AI <capex>", name: "NVIDIA", review_on: "2026-12-13" }]], pendingRoute]
     expect(await sendNoteReminders()).toEqual({ reminders: 1 })
-    expect(sent[0].html).toContain("Look again: NVIDIA")
-    expect(sent[0].html).toContain("AI &lt;capex&gt;")
-    expect(sent[0].html).toContain("https://nihility.test/dashboard/asset/822")
+    const r = [...pendingKeys.values()][0]
+    expect(r.kind).toBe("reminder")
+    expect(r.line).toContain("AI &lt;capex&gt;")
+    expect(r.line).toContain("https://nihility.test/dashboard/asset/822")
     expect(queries.some((q) => q.text.startsWith("UPDATE notes SET reminded_on"))).toBe(true)
-  })
-  it("leaves a note unmarked when the send fails, so it retries tomorrow", async () => {
-    routes = [[/FROM notes n/, () => [{ profile_id: "p1", asset_id: 822, body: "x", name: "NVIDIA", chat_id: "100" }]]]
-    failChat = "100"
-    expect(await sendNoteReminders()).toEqual({ reminders: 0 })
-    expect(queries.some((q) => q.text.startsWith("UPDATE notes"))).toBe(false)
   })
 })
 
-describe("digest", () => {
-  it("passes whether today is Monday into the query that picks daily and weekly holders", async () => {
-    await sendDigests()
-    const q = queries.find((x) => x.text.includes("coalesce(st.digest, 'daily')"))!
-    expect(q.values).toEqual([new Date().getUTCDay() === 1])
-  })
-  it("lists each reason with its state and change in backers", async () => {
+describe("round-ups at the holder's hour", () => {
+  const holder = (o: Row = {}) => ({ profile_id: "p1", chat_id: "100", digest: "changes", hour: 9, tz: "Asia/Kolkata", local_day: "2026-12-14", local_dow: 1, ...o })
+  const reason = (o: Row = {}) => ({ thesis_id: 1, title: "A <b>", side: "long", last_state: "live", seen_state: "live", seen_backers: 42, seen_holding: 19, backers: 42, holding: 19, ...o })
+  const setup = (h: Row, reasons: Row[], pend: Row[] = []) => {
     routes = [
-      [/coalesce\(st\.digest/, () => [{ profile_id: "p1", chat_id: "100" }]],
-      [/FROM adoptions a WHERE a\.profile_id/, () => [
-        { thesis_id: 1, title: "A", last_state: "live", today: 12, before: 10 },
-        { thesis_id: 2, title: "B", last_state: "ended", last_reason: "invalidated", last_end_at: "2026-12-10T00:00:00Z" },
-      ]],
+      [/extract\(hour FROM now\(\) AT TIME ZONE/, () => [h]],
+      [/FROM adoptions a WHERE a\.profile_id/, () => reasons],
+      [/SELECT key, kind, line FROM pending/, () => pend],
     ]
-    expect(await sendDigests()).toEqual({ digests: 1, digestFailed: 0 })
-    expect(sent[0].html).toContain("live, 12 backers (+2 since yesterday)")
-    expect(sent[0].html).toMatch(/B<\/a>: Proven wrong/)
+  }
+
+  it("picks holders whose own hour has come and who have not had one today", async () => {
+    setup(holder(), [])
+    await sendRoundups()
+    const q = queries.find((x) => /extract\(hour FROM now\(\) AT TIME ZONE/.test(x.text))!
+    expect(q.text).toContain(">= coalesce(st.digest_hour, 9)")
+    expect(q.text).toContain("st.last_roundup_on < (now() AT TIME ZONE coalesce(st.tz, 'UTC'))::date")
+  })
+  it("sends nothing on a day with nothing new, and does not try again later that day", async () => {
+    setup(holder(), [reason({ backers: 43, holding: 18 })])
+    expect(await sendRoundups()).toEqual({ roundups: 0, quiet: 1, roundupFailed: 0 })
+    expect(sent).toHaveLength(0)
+    expect(queries.some((q) => q.text.startsWith("INSERT INTO settings (profile_id, last_roundup_on)"))).toBe(true)
+  })
+  it("tells what moved by at least two, with the numbers, and moves the baseline", async () => {
+    setup(holder(), [reason({ holding: 16, backers: 45 })])
+    expect(await sendRoundups()).toEqual({ roundups: 1, quiet: 0, roundupFailed: 0 })
+    expect(sent[0].html).toContain("What moved on your reasons")
+    expect(sent[0].html).toContain("traders still holding long 19 → 16, backers 42 → 45")
+    expect(sent[0].html).toContain("A &lt;b&gt;")
+    expect(sent[0].html).toContain("Sent at 9:00 am your time, only when something changed")
+    const seen = queries.find((q) => q.text.startsWith("UPDATE adoptions SET seen_state"))!
+    expect(seen.values.slice(0, 3)).toEqual(["live", 45, 16])
+  })
+  it("first look sets the baseline without a message", async () => {
+    setup(holder(), [reason({ seen_state: null, seen_backers: null, seen_holding: null, holding: 3 })])
+    expect((await sendRoundups()).quiet).toBe(1)
+    expect(sent).toHaveLength(0)
+    expect(queries.some((q) => q.text.startsWith("UPDATE adoptions SET seen_state"))).toBe(true)
+  })
+  it("folds queued warnings, moves and reminders into one message and marks them sent", async () => {
+    setup(holder(), [reason()], [
+      { key: "warn:1:d", kind: "warning", line: "• W" },
+      { key: "move:9", kind: "move", line: "• M" },
+      { key: "note:1:d", kind: "reminder", line: "• R" },
+    ])
+    expect((await sendRoundups()).roundups).toBe(1)
+    expect(sent).toHaveLength(1)
+    const html = sent[0].html
+    expect(html.indexOf("Early warnings")).toBeLessThan(html.indexOf("Moves by traders you follow"))
+    expect(html).toContain("Look again")
+    const mark = queries.find((q) => q.text.startsWith("UPDATE pending SET sent_at"))!
+    expect(mark.values).toEqual(["p1", ["warn:1:d", "move:9", "note:1:d"]])
+  })
+  it("weekly holders get the full summary on Monday only", async () => {
+    setup(holder({ digest: "weekly", local_dow: 1 }), [reason()])
+    expect((await sendRoundups()).roundups).toBe(1)
+    expect(sent[0].html).toContain("Your reasons this week")
+    sent.length = 0
+    setup(holder({ digest: "weekly", local_dow: 3 }), [reason({ holding: 2 })])
+    expect((await sendRoundups()).quiet).toBe(1)
+    expect(sent).toHaveLength(0)
+  })
+  it("with the round-up off, only queued extras are sent", async () => {
+    setup(holder({ digest: "off" }), [reason({ holding: 2 })])
+    expect((await sendRoundups()).quiet).toBe(1)
+    setup(holder({ digest: "off" }), [reason({ holding: 2 })], [{ key: "move:1", kind: "move", line: "• M" }])
+    expect((await sendRoundups()).roundups).toBe(1)
+    expect(sent[0].html).not.toContain("What moved")
+  })
+  it("a failed send keeps everything queued for the next run", async () => {
+    setup(holder(), [reason({ holding: 2 })])
+    failChat = "100"
+    expect(await sendRoundups()).toEqual({ roundups: 0, quiet: 0, roundupFailed: 1 })
+    expect(queries.some((q) => q.text.startsWith("UPDATE pending SET sent_at"))).toBe(false)
+    expect(queries.some((q) => q.text.startsWith("UPDATE adoptions SET seen_state"))).toBe(false)
   })
 })
 
 describe("email as a channel", () => {
-  it("an email-only holder gets the digest by email with their unsubscribe token", async () => {
+  it("an email-only holder gets the round-up by email with their unsubscribe token", async () => {
     routes = [
-      [/coalesce\(st\.digest/, () => [{ profile_id: "p9", chat_id: null, email: "a@b.co", unsub_token: "tok9" }]],
-      [/FROM adoptions a WHERE a\.profile_id/, () => [{ thesis_id: 1, title: "A <b>", last_state: "live", today: 5, before: 5 }]],
+      [/extract\(hour FROM now\(\) AT TIME ZONE/, () => [{ profile_id: "p9", chat_id: null, email: "a@b.co", unsub_token: "tok9", digest: "changes", hour: 8, local_day: "2026-12-14", local_dow: 1 }]],
+      [/FROM adoptions a WHERE a\.profile_id/, () => [{ thesis_id: 1, title: "A <b>", side: "long", last_state: "live", seen_state: "live", seen_backers: 5, seen_holding: 5, backers: 9, holding: 5 }]],
     ]
-    expect(await sendDigests()).toEqual({ digests: 1, digestFailed: 0 })
+    expect((await sendRoundups()).roundups).toBe(1)
     expect(sent).toHaveLength(0)
-    expect(mailed[0]).toMatchObject({ to: "a@b.co", unsubToken: "tok9" })
-    expect(mailed[0].subject).toMatch(/^Your reasons (today|this week)$/)
-    expect(mailed[0].text).toMatch(/A <b> \(https:\/\/\S+\/dashboard\/reason\/1\): live, 5 backers/)
-  })
-  it("a holder with both channels gets an early warning on both, recorded once", async () => {
-    routes = [
-      [/SELECT thesis_id, max\(last_state\)/, () => [{ thesis_id: 7251, last_state: "live" }]],
-      [/SELECT holders_on_side FROM snapshots/, () => [{ holders_on_side: 8 }]],
-      [/SELECT DISTINCT last_state FROM adoptions/, () => [{ last_state: "live" }]],
-      [/coalesce\(st\.early_warnings, true\)/, () => [{ profile_id: "p1", chat_id: "100", email: "a@b.co", unsub_token: "t" }]],
-    ]
-    detail = thesis({ holders: 2 })
-    expect((await dailyCheck()).warnings).toBe(1)
-    expect(sent).toHaveLength(1)
-    expect(mailed[0].subject).toBe("Early warning: Bitcoin <rebounds>")
-    expect(queries.filter((q) => q.text.startsWith("INSERT INTO notifications"))).toHaveLength(1)
+    expect(mailed[0]).toMatchObject({ to: "a@b.co", unsubToken: "tok9", subject: "Your reasons: what moved" })
+    expect(mailed[0].text).toMatch(/A <b> \(https:\/\/\S+\/dashboard\/reason\/1\): backers 5 → 9/)
   })
   it("the end-of-reason subject names the outcome", async () => {
     const { subjectFor } = await import("@/lib/alerts")
@@ -226,12 +276,13 @@ describe("email as a channel", () => {
 })
 
 describe("empty-profile janitor", () => {
-  it("deletes only profiles older than the window with nothing stored under them", async () => {
+  it("deletes only profiles older than the window with nothing stored under them; a saved time zone alone does not count", async () => {
     const { pruneEmptyProfiles } = await import("@/lib/store")
     routes = [[/DELETE FROM profiles p/, () => [{ id: "a" }, { id: "b" }]]]
     expect(await pruneEmptyProfiles(30)).toBe(2)
     const q = queries.find((x) => x.text.startsWith("DELETE FROM profiles p"))!
     expect(q.values).toEqual([30])
-    for (const t of ["holdings", "adoptions", "notes", "follows", "settings", "telegram_chats", "email_subs"]) expect(q.text).toContain(`FROM ${t} x`)
+    for (const t of ["holdings", "adoptions", "notes", "follows", "telegram_chats", "email_subs"]) expect(q.text).toContain(`FROM ${t} x`)
+    expect(q.text).not.toContain("FROM settings x")
   })
 })

@@ -89,12 +89,18 @@ with sync_playwright() as p:
     # two quick changes in a row: both must stick
     pg.get_by_role("radio", name="Mondays").click()
     with pg.expect_response(lambda r: "/api/me/settings" in r.url and '"earlyWarnings":false' in (r.request.post_data or ""), timeout=T):
-        pg.get_by_role("switch", name="Early warning").click()
+        pg.get_by_role("switch", name="Early warnings").click()
     time.sleep(1)
     pg.reload(wait_until="load")
     expect(pg.get_by_role("radio", name="Mondays")).to_have_attribute("aria-checked", "true", timeout=T)
-    expect(pg.get_by_role("switch", name="Early warning")).not_to_be_checked(timeout=T)
-    ok("digest and early-warning settings kept after reload; followed trader listed")
+    expect(pg.get_by_role("switch", name="Early warnings")).not_to_be_checked(timeout=T)
+    with pg.expect_response(lambda r: "/api/me/settings" in r.url and '"hour":19' in (r.request.post_data or ""), timeout=T):
+        pg.get_by_label("Round-up time").select_option("19")
+    time.sleep(1)
+    pg.reload(wait_until="load")
+    expect(pg.get_by_label("Round-up time")).to_have_value("19", timeout=T)
+    expect(pg.get_by_text("At 7:00 pm your time")).to_be_visible(timeout=T)
+    ok("round-up mode, hour and early-warning switch kept after reload; followed trader listed")
     key = pg.evaluate("Object.entries(localStorage).find(([k]) => k.includes('nihility'))?.[1]")
     assert key and len(key) == 43, f"key {key!r}"
 
@@ -104,7 +110,7 @@ with sync_playwright() as p:
     data = json.loads(Path(d.value.path()).read_text())
     assert {h["symbol"] for h in data["holdings"]} >= {"NVDA", "SP500"}, data["holdings"]
     assert data["notes"][0]["reviewOn"] == "2027-03-01", data["notes"]
-    assert data["settings"]["digest"] == "weekly" and data["follows"], data["settings"]
+    assert data["settings"]["digest"] == "weekly" and data["settings"]["hour"] == 19 and data["settings"]["tz"] and data["follows"], data["settings"]
     ok("export has holdings, the note, settings and follows")
 
     # 8. restore link on another device (a fresh context)

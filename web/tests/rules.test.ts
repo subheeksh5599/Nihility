@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { formatDay, horizonLabel, parseTickers, priceSummary, TRACKS, trackedBy, viewScoreboard, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { composeRoundup, hourLabel, reasonChange, validTz, type RoundupInput, formatDay, horizonLabel, parseTickers, priceSummary, TRACKS, trackedBy, viewScoreboard, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -189,5 +189,45 @@ describe("fund tickers", () => {
     const names = new Map<number, Set<string>>()
     for (const t of Object.values(TRACKS)) names.set(t.assetId, (names.get(t.assetId) ?? new Set()).add(t.tracks))
     for (const [, n] of names) expect(n.size).toBe(1)
+  })
+})
+
+describe("round-up rules", () => {
+  const seen = { state: "live", backers: 42, holding: 19 }
+  it("names what moved by at least two, and stays quiet on smaller wiggles", () => {
+    expect(reasonChange(seen, { state: "live", backers: 43, holding: 18 }, "long")).toBeNull()
+    expect(reasonChange(seen, { state: "live", backers: 42, holding: 17 }, "long")).toBe("traders still holding long 19 → 17")
+    expect(reasonChange(seen, { state: "live", backers: 40, holding: 21 }, "short")).toBe("traders still holding short 19 → 21, backers 42 → 40")
+  })
+  it("never repeats an end or reopen, and the first look is only a baseline", () => {
+    expect(reasonChange(seen, { state: "ended", backers: 10, holding: 1 }, "long")).toBeNull()
+    expect(reasonChange({ ...seen, state: "ended" }, { state: "live", backers: 1, holding: 1 }, "long")).toBeNull()
+    expect(reasonChange({ state: null, backers: null, holding: null }, { state: "live", backers: 1, holding: 1 }, "long")).toBeNull()
+  })
+  const base: RoundupInput = { mode: "changes", isWeeklyDay: false, hour: 9, settingsUrl: "https://x.test/a", changes: [], summary: [], warnings: [], moves: [], reminders: [] }
+  it("has nothing to say when nothing is new", () => {
+    expect(composeRoundup(base)).toBeNull()
+    expect(composeRoundup({ ...base, mode: "weekly", summary: [{ title: "A", url: "u", state: "live" }] })).toBeNull()
+    expect(composeRoundup({ ...base, mode: "off", changes: [{ title: "A", url: "u", change: "c" }] })).toBeNull()
+  })
+  it("orders warnings first and says when and how to change it", () => {
+    const r = composeRoundup({ ...base, warnings: ["• w"], changes: [{ title: "A&B", url: "https://x.test/r", change: "backers 1 → 3" }], reminders: ["• r"] })!
+    expect(r.sections).toEqual(["warnings", "changes", "reminders"])
+    expect(r.subject).toBe("Early warning on a reason you hold")
+    expect(r.html).toContain('<a href="https://x.test/r">A&amp;B</a>: backers 1 → 3')
+    expect(r.html).toContain("Sent at 9:00 am your time, only when something changed. Ends always come at once.")
+    expect(r.html).toContain('<a href="https://x.test/a">Change when</a>')
+  })
+  it("a weekly holder gets the summary on Monday", () => {
+    const r = composeRoundup({ ...base, mode: "weekly", isWeeklyDay: true, summary: [{ title: "A", url: "u", state: "live, 4 backers" }] })!
+    expect(r.sections).toEqual(["week"])
+    expect(r.html).toContain("Mondays, plus anything urgent")
+  })
+  it("labels hours on a 12-hour clock and checks time zones", () => {
+    expect([0, 9, 12, 13, 23].map(hourLabel)).toEqual(["12:00 am", "9:00 am", "12:00 pm", "1:00 pm", "11:00 pm"])
+    expect(validTz("Asia/Kolkata")).toBe("Asia/Kolkata")
+    expect(validTz("UTC")).toBe("UTC")
+    expect(validTz("Mars/Olympus")).toBeNull()
+    expect(validTz(5)).toBeNull()
   })
 })

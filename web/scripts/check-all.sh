@@ -16,6 +16,6 @@ echo "== secrets in client bundle"; curl -s $P/dashboard | grep -oE '/_next/stat
 echo "== smoke";    bash scripts/smoke-v2.sh $P 2>&1 | grep -E "import|bad digest|after delete|cleanup"
 echo "== e2e v1";   python3 scripts/e2e_firefox.py $P > /tmp/e1.log 2>&1; echo "exit $? ($(grep -c '^ok:' /tmp/e1.log) steps) $(tail -1 /tmp/e1.log)"
 echo "== e2e v2";   python3 scripts/e2e_v2.py $P > /tmp/e2.log 2>&1; echo "exit $? ($(grep -c '^ok:' /tmp/e2.log) steps) $(tail -1 /tmp/e2.log)"
-echo "== cron";     curl -s $P/api/cron/daily -H "Authorization: Bearer $CRON_SECRET"; echo
+echo "== cron";     curl -s $P/api/cron/daily -H "Authorization: Bearer $CRON_SECRET"; echo; curl -s $P/api/cron/hourly -H "Authorization: Bearer $CRON_SECRET"; echo
 echo "== telegram"; T=$(grep '^TELEGRAM_BOT_TOKEN=' .env.local | cut -d= -f2-); curl -s "https://api.telegram.org/bot$T/getWebhookInfo" | python3 -c "import json,sys;r=json.load(sys.stdin)['result'];print(r['url'], 'pending', r['pending_update_count'], 'error', r.get('last_error_message'))"
 echo "== database"; node --env-file=.env.local scripts/profiles-audit.mjs
