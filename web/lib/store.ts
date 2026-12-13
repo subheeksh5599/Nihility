@@ -196,3 +196,20 @@ export async function emailFor(id: string) {
   const r = await db()`SELECT email, confirmed_at, unsub_token FROM email_subs WHERE profile_id = ${id}`
   return (r[0] as Row | undefined) ?? null
 }
+
+/**
+ * A visit makes a profile before anything is saved; ones that stayed empty for `days` are dropped.
+ * Anything stored (a holding, a reason, a note, a follow, a setting, a channel) keeps a profile forever.
+ */
+export async function pruneEmptyProfiles(days = 30): Promise<number> {
+  const r = await db()`DELETE FROM profiles p WHERE p.created_at < now() - make_interval(days => ${days})
+    AND NOT EXISTS (SELECT 1 FROM holdings x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM adoptions x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM notes x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM follows x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM settings x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM telegram_chats x WHERE x.profile_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM email_subs x WHERE x.profile_id = p.id)
+    RETURNING p.id`
+  return r.length
+}

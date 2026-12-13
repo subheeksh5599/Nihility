@@ -224,3 +224,14 @@ describe("email as a channel", () => {
     expect(subjectFor({ ...base, kind: "reopened", endReason: null })).toBe("Reads live again: T")
   })
 })
+
+describe("empty-profile janitor", () => {
+  it("deletes only profiles older than the window with nothing stored under them", async () => {
+    const { pruneEmptyProfiles } = await import("@/lib/store")
+    routes = [[/DELETE FROM profiles p/, () => [{ id: "a" }, { id: "b" }]]]
+    expect(await pruneEmptyProfiles(30)).toBe(2)
+    const q = queries.find((x) => x.text.startsWith("DELETE FROM profiles p"))!
+    expect(q.values).toEqual([30])
+    for (const t of ["holdings", "adoptions", "notes", "follows", "settings", "telegram_chats", "email_subs"]) expect(q.text).toContain(`FROM ${t} x`)
+  })
+})
