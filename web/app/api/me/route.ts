@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { newKey } from "@/lib/db"
-import { fromError, requireProfile } from "@/lib/http"
+import { fromError, readProfileId } from "@/lib/http"
 import { ensureProfile, profileView } from "@/lib/store"
 
 const noStore = { "cache-control": "no-store" }
@@ -9,7 +9,7 @@ const noStore = { "cache-control": "no-store" }
 /** Your holdings, adopted reasons and Telegram link. */
 export async function GET(req: Request) {
   try {
-    const id = await requireProfile(req)
+    const id = readProfileId(req)
     if (id instanceof NextResponse) return id
     return NextResponse.json(await profileView(id), { headers: noStore })
   } catch (err) {

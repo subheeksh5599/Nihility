@@ -3,7 +3,7 @@ import "server-only"
 import { NextResponse } from "next/server"
 
 import { CentaurError } from "./centaur/client"
-import { NoDatabase, isKeyShaped } from "./db"
+import { NoDatabase, isKeyShaped, profileIdFor } from "./db"
 import { ensureProfile } from "./store"
 
 export function fail(status: number, code: string, error: string) {
@@ -32,6 +32,13 @@ export async function requireProfile(req: Request): Promise<string | NextRespons
   const key = req.headers.get("x-nihility-key")
   if (!isKeyShaped(key)) return fail(401, "NO_KEY", "Missing or malformed x-nihility-key")
   return ensureProfile(key)
+}
+
+/** For reads: the profile id for this key without creating a row, so a page left open after a delete leaves nothing behind. */
+export function readProfileId(req: Request): string | NextResponse {
+  const key = req.headers.get("x-nihility-key")
+  if (!isKeyShaped(key)) return fail(401, "NO_KEY", "Missing or malformed x-nihility-key")
+  return profileIdFor(key)
 }
 
 export async function readJson<T>(req: Request, maxBytes = 8192): Promise<T | NextResponse> {
