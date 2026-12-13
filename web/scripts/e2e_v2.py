@@ -22,7 +22,14 @@ with sync_playwright() as p:
 
     # 1. import in the first moments after load (the key may still be in flight), with a fund ticker
     pg.goto(B + "/dashboard", wait_until="domcontentloaded")
-    pg.get_by_role("button", name="Paste a list or a broker CSV").click(timeout=T)
+    # click as early as possible; before the page has hydrated a click does nothing, so try again
+    for _ in range(10):
+        pg.get_by_role("button", name="Paste a list or a broker CSV").click(timeout=T)
+        try:
+            pg.get_by_label("Tickers to import").wait_for(timeout=1500)
+            break
+        except Exception:
+            pass
     pg.get_by_label("Tickers to import").fill("NVDA, VOO, ZZZZQ")
     pg.get_by_role("button", name="Import").click()
     expect(pg.get_by_text("Read VOO as the S&P 500").first).to_be_visible(timeout=T)
