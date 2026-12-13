@@ -18,6 +18,11 @@
 [![Design](https://img.shields.io/badge/read-the%20design-14151a)](docs/DESIGN.md)
 [![Checks](https://img.shields.io/badge/run-day--one%20checks-14151a)](experiments/README.md)
 [![Evidence](https://img.shields.io/badge/see-the%20evidence-14151a)](docs/EVIDENCE.md)
+[![Demo video](https://img.shields.io/badge/watch-the%202%3A30%20demo-c4302b)](https://youtu.be/s7Vz1dB6mYY)
+
+<a href="https://youtu.be/s7Vz1dB6mYY"><img src="docs/media/demo-poster.png" alt="Nihility demo video, 2 minutes 30 seconds" width="720"></a>
+
+<sub><a href="https://youtu.be/s7Vz1dB6mYY">Nihility: is the reason you own it still true?</a> · 2:30 · on YouTube</sub>
 
 </div>
 
