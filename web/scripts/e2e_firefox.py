@@ -42,11 +42,11 @@ with sync_playwright() as p:
     pg.get_by_text("Pick your reason").first.click()
     pg.wait_for_url("**/dashboard/asset/**", timeout=30000)
     pg.get_by_role("button", name="This is why I hold").first.click()
-    expect(pg.get_by_role("button", name="Why I hold").first).to_be_visible(timeout=30000)
+    expect(pg.get_by_role("button", name="Why I hold", exact=True).first).to_be_visible(timeout=30000)
     step("adopt a reason")
 
     pg.reload(wait_until="load")
-    expect(pg.get_by_role("button", name="Why I hold").first).to_be_visible(timeout=30000)
+    expect(pg.get_by_role("button", name="Why I hold", exact=True).first).to_be_visible(timeout=30000)
     step("adoption survives a reload")
     pg.screenshot(path=str(OUT / "asset.png"))
 
