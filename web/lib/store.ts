@@ -19,7 +19,7 @@ export async function profileView(id: string): Promise<ProfileView> {
     sql`SELECT asset_id, symbol, name, logo_url, added_at FROM holdings WHERE profile_id = ${id} ORDER BY added_at`,
     sql`SELECT * FROM adoptions WHERE profile_id = ${id} ORDER BY adopted_at`,
     sql`SELECT username, linked_at FROM telegram_chats WHERE profile_id = ${id}`,
-    sql`SELECT digest, early_warnings, follow_moves FROM settings WHERE profile_id = ${id}`,
+    sql`SELECT digest, early_warnings, follow_moves, digest_hour, tz FROM settings WHERE profile_id = ${id}`,
     sql`SELECT asset_id, body, review_on::text AS review_on, updated_at FROM notes WHERE profile_id = ${id} ORDER BY updated_at`,
     sql`SELECT trader_id, trader_name, followed_at FROM follows WHERE profile_id = ${id} ORDER BY followed_at`,
     sql`SELECT email, confirmed_at, confirm_sent_at FROM email_subs WHERE profile_id = ${id}`,
@@ -43,7 +43,9 @@ export async function profileView(id: string): Promise<ProfileView> {
     })),
     telegram: { linked: chats.length > 0, username: (chats[0]?.username as string) ?? null, linkedAt: iso(chats[0]?.linked_at) },
     settings: {
-      digest: ((st?.digest as string) ?? "daily") as ProfileView["settings"]["digest"],
+      digest: ((st?.digest as string) ?? "changes") as ProfileView["settings"]["digest"],
+      hour: st ? Number(st.digest_hour) : 9,
+      tz: st ? String(st.tz) : null,
       earlyWarnings: st ? Boolean(st.early_warnings) : true,
       followMoves: st ? Boolean(st.follow_moves) : true,
     },
@@ -120,9 +122,10 @@ export async function statusView(): Promise<StatusView> {
   }
 }
 
-export async function saveSettings(id: string, v: { digest: string; earlyWarnings: boolean; followMoves: boolean }) {
-  await db()`INSERT INTO settings (profile_id, digest, early_warnings, follow_moves) VALUES (${id}, ${v.digest}, ${v.earlyWarnings}, ${v.followMoves})
-    ON CONFLICT (profile_id) DO UPDATE SET digest = EXCLUDED.digest, early_warnings = EXCLUDED.early_warnings, follow_moves = EXCLUDED.follow_moves, updated_at = now()`
+export async function saveSettings(id: string, v: { digest: string; earlyWarnings: boolean; followMoves: boolean; hour: number; tz: string }) {
+  await db()`INSERT INTO settings (profile_id, digest, early_warnings, follow_moves, digest_hour, tz) VALUES (${id}, ${v.digest}, ${v.earlyWarnings}, ${v.followMoves}, ${v.hour}, ${v.tz})
+    ON CONFLICT (profile_id) DO UPDATE SET digest = EXCLUDED.digest, early_warnings = EXCLUDED.early_warnings, follow_moves = EXCLUDED.follow_moves,
+      digest_hour = EXCLUDED.digest_hour, tz = EXCLUDED.tz, updated_at = now()`
 }
 
 export async function saveNote(id: string, assetId: number, body: string, reviewOn: string | null) {
@@ -199,7 +202,8 @@ export async function emailFor(id: string) {
 
 /**
  * A visit makes a profile before anything is saved; ones that stayed empty for `days` are dropped.
- * Anything stored (a holding, a reason, a note, a follow, a setting, a channel) keeps a profile forever.
+ * Anything stored (a holding, a reason, a note, a follow, a channel) keeps a profile forever; a saved
+ * time zone alone does not, since the browser sends it on its own.
  */
 export async function pruneEmptyProfiles(days = 30): Promise<number> {
   const r = await db()`DELETE FROM profiles p WHERE p.created_at < now() - make_interval(days => ${days})
@@ -207,7 +211,6 @@ export async function pruneEmptyProfiles(days = 30): Promise<number> {
     AND NOT EXISTS (SELECT 1 FROM adoptions x WHERE x.profile_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM notes x WHERE x.profile_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM follows x WHERE x.profile_id = p.id)
-    AND NOT EXISTS (SELECT 1 FROM settings x WHERE x.profile_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM telegram_chats x WHERE x.profile_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM email_subs x WHERE x.profile_id = p.id)
     RETURNING p.id`

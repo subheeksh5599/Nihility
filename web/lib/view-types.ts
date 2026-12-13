@@ -74,7 +74,7 @@ export interface ProfileView {
     checkedAt: string | null
   }[]
   telegram: { linked: boolean; username: string | null; linkedAt: string | null }
-  settings: { digest: "daily" | "weekly" | "off"; earlyWarnings: boolean; followMoves: boolean }
+  settings: { digest: "changes" | "weekly" | "off"; earlyWarnings: boolean; followMoves: boolean; hour: number; tz: string | null }
   notes: { assetId: number; body: string; reviewOn: string | null; updatedAt: string }[]
   follows: { traderId: number; traderName: string; followedAt: string }[]
   email: { address: string; confirmed: boolean; confirmedAt: string | null; sentAt: string | null } | null
