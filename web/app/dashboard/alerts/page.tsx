@@ -129,7 +129,8 @@ function EmailPanel() {
   const emailTest = useNihility((s) => s.emailTest)
   const [value, setValue] = useState("")
   const [editing, setEditing] = useState(false)
-  if (email === undefined) return null
+  // email is planned: the panel appears only once the server has a sending account
+  if (email === undefined || !configured) return null
   const run = async (fn: () => Promise<void>, done: { title: string; description?: string }) => {
     try {
       await fn()
@@ -147,7 +148,7 @@ function EmailPanel() {
       }}
     >
       <Input type="email" required value={value} onChange={(e) => setValue(e.target.value)} placeholder="you@example.com" aria-label="Email address" autoComplete="email" className="bg-background" />
-      <Button type="submit" disabled={busy || !value.trim() || configured === false}>
+      <Button type="submit" disabled={busy || !value.trim()}>
         {busy ? <Loader2Icon className="animate-spin" /> : <MailIcon />}
         Send confirmation link
       </Button>
@@ -155,7 +156,6 @@ function EmailPanel() {
   )
   return (
     <Panel title="Email">
-      {configured === false && <p className="text-sm text-muted-foreground">Email alerts are not on yet. Telegram works today.</p>}
       {!email || editing ? (
         <>
           <p className="text-sm text-muted-foreground">The same alerts as Telegram, by email. We send one link first; nothing else arrives until you open it.</p>
