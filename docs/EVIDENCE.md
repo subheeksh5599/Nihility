@@ -29,19 +29,18 @@ Reproduce with `experiments/test_day_one.py`; the verbatim output is in `experim
 | `thesis.created` / `thesis.ended` webhooks on v2 endpoints | https://docs.centaur.io/changelog |
 | Thesis text is untrusted social text; escape before display | https://docs.centaur.io/guides/rest/theses |
 
-## Neighbours: products doing a related job
+## Neighbours: the kinds of tools doing a related job
 
-Checked 12 Dec 2026 from each product's public pages.
+Checked 12 Dec 2026 from public product pages and open-source repositories.
 
-| Product | What it does | The gap it leaves |
+| Kind of tool | What it does | The gap it leaves |
 |---|---|---|
-| Helm Terminal (helmterminal.dev) | You write the pillars of a thesis; it scores SEC filings and earnings against them with citations. Free for one thesis, Pro $20/month | You write the reason; the reasons are not backed by anyone's position |
-| InsightDock (insightdock.io) | You write themes; it reads news and alerts when a story bears on them | Same: user-written reason, model judges news |
-| StockGuard (usestockguard.app) | You set numeric rules (margin above X); it checks filings and keeps a history | Rules are yours; no view of what people holding the stock think |
-| MyThesis, ThesisLoop, UseThesis, Horyzon, Vela | Journals and monitors around "why I own it" | Journals need writing; monitors judge news with a model |
-| Simply Wall St Narratives (simplywall.st) | Users publish a story and fair value per stock; others follow | Stories are not tied to verified positions; nothing ends them |
-| `viking-114/stock-thesis-watcher` (GitHub) | Model checks news against your YAML thesis, labels damage temporary or structural | User-written; self-hosted |
-| `ganashree-pm26/ThesisPulse-...` (GitHub) | Watchlist with thesis drift and counter-evidence | User-written |
+| Thesis scorers | You write the pillars of a thesis; a model scores filings and earnings against them, with citations | You write the reason; no one with a position backs it |
+| News monitors | You write themes; a model reads the news and alerts when a story bears on them | User-written reason; a model judges the news |
+| Rule checkers | You set numeric rules (margin above X); filings are checked against them over time | The rules are yours; no view of what people holding the stock think |
+| "Why I own it" journals | A place to write the reason down and revisit it | Writing is required, and nothing tells you when the reason breaks |
+| Community stories | Users publish a story and a fair value per stock; others follow them | Stories are not tied to verified positions, and nothing ends them |
+| Self-hosted watchers | A script checks the news against a thesis file and labels the damage | User-written; you run it yourself |
 
 What none of them do, and Nihility does:
 
