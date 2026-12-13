@@ -72,3 +72,12 @@ describe.skipIf(!KEY)("Centaur contract", { timeout: 30_000 }, () => {
     if (d.backers.items.length) expect(d.backers.items[0]).toHaveProperty("holding")
   })
 })
+
+describe.skipIf(!KEY)("Centaur contract: dates", { timeout: 30_000 }, () => {
+  it("trade events need a full ISO datetime, not a bare date", async () => {
+    const bare = await fetch(`${BASE}/events?traderIds=2281&startTime=2026-11-01&limit=1`, { headers: { "x-api-key": KEY! } })
+    expect(bare.status).toBe(422)
+    const iso = await fetch(`${BASE}/events?traderIds=2281&startTime=2026-11-01T00:00:00.000Z&limit=1`, { headers: { "x-api-key": KEY! } })
+    expect(iso.status).toBe(200)
+  })
+})
