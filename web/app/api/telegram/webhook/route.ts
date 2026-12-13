@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       const n = await sql`SELECT count(*)::int AS n FROM adoptions WHERE profile_id = ${profileId}`
       await sendMessage(
         chatId,
-        `Connected. You will hear from me when one of your ${n[0].n} reason${n[0].n === 1 ? "" : "s"} ends or reads live again, and once a day with where they stand.\n\n/status to see them now, /stop to stop.`
+        `Connected. You will hear from me when one of your ${n[0].n} reason${n[0].n === 1 ? "" : "s"} ends or reads live again, at once. Everything else comes in one round-up at the hour you pick on the Alerts page, and only on days something changed.\n\n/status to see them now, /stop to stop.`
       )
     } else if (text.startsWith("/stop")) {
       await sql`DELETE FROM telegram_chats WHERE chat_id = ${chatId}`
