@@ -56,6 +56,9 @@ interface State {
   follow: (traderId: number) => Promise<void>
   unfollow: (traderId: number) => Promise<void>
   exportData: () => Promise<void>
+  setEmail: (email: string) => Promise<void>
+  removeEmail: () => Promise<void>
+  emailTest: () => Promise<void>
   deleteAll: () => Promise<void>
   restoreKey: (key: string) => Promise<void>
 }
@@ -214,6 +217,21 @@ export const useNihility = create<State>((set, get) => {
     unfollow: (traderId) =>
       withBusy(`f:${traderId}`, async () => {
         set({ profile: await api<ProfileView>(`/api/me/follows?traderId=${traderId}`, { method: "DELETE", key: await keyReady() }) })
+      }),
+
+    setEmail: (email) =>
+      withBusy("email", async () => {
+        set({ profile: await api<ProfileView>("/api/me/email", { method: "PUT", key: await keyReady(), body: JSON.stringify({ email }) }) })
+      }),
+
+    removeEmail: () =>
+      withBusy("email", async () => {
+        set({ profile: await api<ProfileView>("/api/me/email", { method: "DELETE", key: await keyReady() }) })
+      }),
+
+    emailTest: () =>
+      withBusy("emailtest", async () => {
+        await api("/api/me/email/test", { method: "POST", key: await keyReady() })
       }),
 
     async exportData() {

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 
-import { CheckIcon, CopyIcon, DownloadIcon, LinkIcon, Loader2Icon, SendIcon, Trash2Icon, XIcon } from "lucide-react"
+import { CheckIcon, MailIcon, CopyIcon, DownloadIcon, LinkIcon, Loader2Icon, SendIcon, Trash2Icon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { EndTag, PageHeader, Panel, SideTag, Tag } from "@/components/dash/bits"
@@ -117,6 +117,107 @@ function TelegramPanel() {
       </Button>
     </Panel>
   )
+}
+
+function EmailPanel() {
+  const email = useNihility((s) => s.profile?.email)
+  const configured = useNihility((s) => s.status?.email.configured)
+  const busy = useNihility((s) => Boolean(s.busy.email))
+  const testing = useNihility((s) => Boolean(s.busy.emailtest))
+  const setEmail = useNihility((s) => s.setEmail)
+  const removeEmail = useNihility((s) => s.removeEmail)
+  const emailTest = useNihility((s) => s.emailTest)
+  const [value, setValue] = useState("")
+  const [editing, setEditing] = useState(false)
+  if (email === undefined) return null
+  const run = async (fn: () => Promise<void>, done: { title: string; description?: string }) => {
+    try {
+      await fn()
+      toast.add({ ...done, type: "success" })
+    } catch (err) {
+      toast.add({ title: "Not done", description: (err as Error).message, type: "error" })
+    }
+  }
+  const form = (
+    <form
+      className="flex flex-col gap-2 sm:flex-row"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(() => setEmail(value.trim()), { title: "Confirmation sent", description: `Open the link we sent to ${value.trim()}.` }).then(() => setEditing(false))
+      }}
+    >
+      <Input type="email" required value={value} onChange={(e) => setValue(e.target.value)} placeholder="you@example.com" aria-label="Email address" autoComplete="email" className="bg-background" />
+      <Button type="submit" disabled={busy || !value.trim() || configured === false}>
+        {busy ? <Loader2Icon className="animate-spin" /> : <MailIcon />}
+        Send confirmation link
+      </Button>
+    </form>
+  )
+  return (
+    <Panel title="Email">
+      {configured === false && <p className="text-sm text-muted-foreground">Email alerts are not switched on on this server yet. Telegram works today.</p>}
+      {!email || editing ? (
+        <>
+          <p className="text-sm text-muted-foreground">The same alerts as Telegram, by email. We send one link first; nothing else arrives until you open it.</p>
+          {form}
+        </>
+      ) : email.confirmed ? (
+        <>
+          <p className="text-sm">
+            Alerts go to <span className="font-medium">{email.address}</span>.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={testing} onClick={() => run(emailTest, { title: "Test email sent", description: "Check your inbox, and spam the first time." })}>
+              {testing ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+              Send a test email
+            </Button>
+            <Button variant="ghost" onClick={() => (setValue(email.address), setEditing(true))}>
+              Change address
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => run(removeEmail, { title: "Email alerts off" })}>
+              Stop emails
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            Waiting for you to open the link sent to <span className="font-medium">{email.address}</span>. Check spam if it is not there in a minute.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={busy} onClick={() => run(() => setEmail(email.address), { title: "Sent again" })}>
+              Send the link again
+            </Button>
+            <Button variant="ghost" onClick={() => (setValue(email.address), setEditing(true))}>
+              Use another address
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => run(removeEmail, { title: "Removed" })}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+    </Panel>
+  )
+}
+
+/** The confirm and unsubscribe links land here with ?email=…; say what happened once. */
+function EmailOutcome() {
+  const refresh = useNihility((s) => s.refresh)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("email")
+    if (!q) return
+    const msg: Record<string, [string, "success" | "error" | "info"]> = {
+      confirmed: ["Email alerts are on", "success"],
+      invalid: ["That link is used or expired. Ask for a new one below.", "error"],
+      error: ["Could not confirm right now. Try the link again.", "error"],
+    }
+    const m = msg[q]
+    if (m) toast.add({ title: m[0], type: m[1] })
+    history.replaceState(null, "", location.pathname)
+    void refresh()
+  }, [refresh])
+  return null
 }
 
 function SettingsPanel() {
@@ -300,7 +401,9 @@ export default function AlertsPage() {
       <PageHeader title="Alerts" sentence="One message when a reason you hold ends or reads live again, and one daily note with where they all stand." />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
+          <EmailOutcome />
           <TelegramPanel />
+          <EmailPanel />
           <SettingsPanel />
           <Panel title={`Followed reasons (${adoptions.length})`}>
             {adoptions.length === 0 ? (
