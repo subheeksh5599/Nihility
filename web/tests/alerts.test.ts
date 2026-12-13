@@ -30,6 +30,13 @@ vi.mock("@/lib/telegram", async (orig) => {
   }
 })
 
+const mailed: { to: string; subject: string; text: string; unsubToken?: string | null }[] = []
+vi.mock("@/lib/email", async (orig) => ({
+  ...(await orig<typeof import("@/lib/email")>()),
+  emailReady: () => true,
+  sendEmail: vi.fn(async (m: { to: string; subject: string; text: string; unsubToken?: string | null }) => void mailed.push(m)),
+}))
+
 const thesis = (o: Partial<Row> = {}) => ({
   thesis: { id: 7251, assetId: 1, title: "Bitcoin <rebounds>", side: "long", horizon: "medium", status: "active", importance: 3, backerCount: 10, end: null, ...o },
   backers: {
@@ -52,6 +59,7 @@ const { dailyCheck, sendDigests, sendFollowedMoves, sendNoteReminders } = await 
 
 beforeEach(() => {
   sent.length = 0
+  mailed.length = 0
   queries.length = 0
   events.length = 0
   routes = []
@@ -181,5 +189,38 @@ describe("digest", () => {
     expect(await sendDigests()).toEqual({ digests: 1, digestFailed: 0 })
     expect(sent[0].html).toContain("live, 12 backers (+2 since yesterday)")
     expect(sent[0].html).toMatch(/B<\/a>: Proven wrong/)
+  })
+})
+
+describe("email as a channel", () => {
+  it("an email-only holder gets the digest by email with their unsubscribe token", async () => {
+    routes = [
+      [/coalesce\(st\.digest/, () => [{ profile_id: "p9", chat_id: null, email: "a@b.co", unsub_token: "tok9" }]],
+      [/FROM adoptions a WHERE a\.profile_id/, () => [{ thesis_id: 1, title: "A <b>", last_state: "live", today: 5, before: 5 }]],
+    ]
+    expect(await sendDigests()).toEqual({ digests: 1, digestFailed: 0 })
+    expect(sent).toHaveLength(0)
+    expect(mailed[0]).toMatchObject({ to: "a@b.co", unsubToken: "tok9" })
+    expect(mailed[0].subject).toMatch(/^Your reasons (today|this week)$/)
+    expect(mailed[0].text).toMatch(/A <b> \(https:\/\/\S+\/dashboard\/reason\/1\): live, 5 backers/)
+  })
+  it("a holder with both channels gets an early warning on both, recorded once", async () => {
+    routes = [
+      [/SELECT thesis_id, max\(last_state\)/, () => [{ thesis_id: 7251, last_state: "live" }]],
+      [/SELECT holders_on_side FROM snapshots/, () => [{ holders_on_side: 8 }]],
+      [/SELECT DISTINCT last_state FROM adoptions/, () => [{ last_state: "live" }]],
+      [/coalesce\(st\.early_warnings, true\)/, () => [{ profile_id: "p1", chat_id: "100", email: "a@b.co", unsub_token: "t" }]],
+    ]
+    detail = thesis({ holders: 2 })
+    expect((await dailyCheck()).warnings).toBe(1)
+    expect(sent).toHaveLength(1)
+    expect(mailed[0].subject).toBe("Early warning: Bitcoin <rebounds>")
+    expect(queries.filter((q) => q.text.startsWith("INSERT INTO notifications"))).toHaveLength(1)
+  })
+  it("the end-of-reason subject names the outcome", async () => {
+    const { subjectFor } = await import("@/lib/alerts")
+    const base = { id: "e", source: "webhook" as const, thesisId: 1, assetId: 1, title: "T", side: "long", horizon: null, endAt: null, backerCount: null }
+    expect(subjectFor({ ...base, kind: "ended", endReason: "invalidated" })).toBe("Proven wrong: T")
+    expect(subjectFor({ ...base, kind: "reopened", endReason: null })).toBe("Reads live again: T")
   })
 })
