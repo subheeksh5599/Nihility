@@ -9,9 +9,11 @@
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
 ![Unit tests](https://img.shields.io/badge/tests-110%20unit%20%2B%209%20contract%20passing-2ecc71)
+![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
+[![Open the app](https://img.shields.io/badge/open-the%20app-14151a)](https://nihility-app.vercel.app/dashboard)
 [![Pitch](https://img.shields.io/badge/read-the%20pitch-14151a)](docs/PITCH.md)
 [![Design](https://img.shields.io/badge/read-the%20design-14151a)](docs/DESIGN.md)
 [![Checks](https://img.shields.io/badge/run-day--one%20checks-14151a)](experiments/README.md)
@@ -19,15 +21,16 @@
 
 </div>
 
-> **Status: live at [nihility-app.vercel.app](https://nihility-app.vercel.app).** Holdings, reason
-> cards, adopting a reason, the ended view with the still-holding split, the scoreboard, share cards,
-> the public record, the Centaur end webhook, the daily re-read and the Telegram bot
-> ([@Nihility567_bot](https://t.me/Nihility567_bot)) all run on live data. Every row below says which is which.
+> **Status: live at [nihility-app.vercel.app](https://nihility-app.vercel.app).** Every screen below
+> runs on Centaur's live data. The end webhook, the daily re-read and the Telegram bot
+> ([@Nihility567_bot](https://t.me/Nihility567_bot)) are wired to production, and a real phone has
+> received an end alert through the signed webhook path. Email alerts are built and switched off;
+> they are on the [build plan](docs/BUILD.md#later), not in the product.
 
 Type what you own. Nihility shows the reasons traders with real money in give for holding it or
 betting against it: what must be true, what would prove it wrong, how many back it and who is still
 in. Tap the reason that is yours, and Nihility tells you the day it is proven wrong, with the
-sources. You never write a word.
+sources. You never write a word, and no model ever decides your reason broke.
 
 ```
 A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
@@ -44,26 +47,23 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Ended view and the still-holding split | Live | for Bitcoin on 12 Dec 2026 the app shows 10 invalidated reasons, 61 still holding, 22 with no live reason; `experiments/centaur.py` gives the same 10 / 61 / 22 |
 | Centaur `thesis.ended` webhook | Live | endpoint registered; Centaur's signed test delivery was accepted on 12 Dec 2026; signatures checked against the published test vectors (`web/tests/signature.test.ts`) |
 | Daily re-read (catches ends and reopens) | Live | Vercel Cron at 06:30 UTC; a forced reopen was detected on the production database and then removed |
-| Public record | Live | `/dashboard/record`; fills as ends arrive |
-| Telegram alerts and digest | Live | [@Nihility567_bot](https://t.me/Nihility567_bot) webhook set; the one-time link flow was run against production; a real phone received a test message and an end alert through the signed webhook path |
-| Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
-| Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
-| Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; a share only from 5 reasons up |
-| Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` (the repo is private) |
-| Early warning before an end | Live in the daily job | Telegram message when traders on a reason's side fall by a quarter (and by 2 or more) since the last read |
+| Telegram alerts and digest | Live | a real phone received a test message and an end alert sent through the signed webhook path on 13 Dec 2026 (`web/scripts/tg-proof.mjs`) |
+| Early warning before an end | Live | a Telegram message when traders on a reason's side fall by a quarter, and by 2 or more, since the last read |
+| Still holding, per reason you hold | Live | each adopted reason on Holdings says how many backers still hold its side, in red under half |
 | Price context | Live | price now, each side's average entry and open return, each backer's open return, from Centaur's open positions |
 | Explore | Live | `/dashboard/explore`: top live reasons, recently ended, where traders piled in this week, by market |
-| Follow a trader | Live | follow from backers or the scoreboard; their opens, adds, trims and closes arrive once a day |
+| Trader page and follow | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions, moves in the last 30 days; a followed trader's opens, adds, trims and closes arrive once a day |
+| Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; sort by least or most often wrong; a share only from 5 reasons up |
+| Public record | Live | `/dashboard/record`; fills as ends arrive |
 | Your own reason | Live | a note per holding with a date to look again; Telegram reminder on that date |
-| Import, settings, restore link, export, delete | Live | paste tickers or a broker CSV; digest daily, Mondays or off; a link that opens your list on another device; JSON download; delete everything |
-| Trader page | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions with entries and returns, moves in the last 30 days, follow |
-| Still holding, per reason you hold | Live | each adopted reason on Holdings says how many backers still hold its side, in red under half |
-| Fund tickers | Live | VOO, SPY, IVV, QQQM, IWM, GLD, IAU, IBIT and more read as the asset they track, in search and import |
-| Scoreboard controls | Live | sort by least or most often wrong, most played out; floor at 5 ended reasons; find a trader |
+| Import | Live | paste tickers or a broker CSV; VOO, SPY, IVV, QQQM, IWM, GLD, IAU, IBIT and more read as the asset they track |
+| Settings, restore link, export, delete | Live | digest daily, Mondays or off; a link that opens your list on another device; JSON download; delete everything |
+| Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
+| Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
-| Email alerts | Planned | built and switched off until a sending account is set up; see [build plan](docs/BUILD.md#later) |
+| Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
+| Email alerts | Planned | built, tested and switched off until a sending account exists ([build plan](docs/BUILD.md#later)) |
 | Broker sync, earnings calendar | Planned | each needs a data source Nihility does not have |
-| Browser walk in Firefox | Passing | `python3 web/scripts/e2e_firefox.py`: landing links, add a holding, adopt, reload, reason, every page, Telegram offer |
 
 ## The 20-second pitch
 
@@ -85,19 +85,44 @@ reason left.
 
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
+- [Screenshots](#screenshots)
 - [▶ Run the day-one checks](#-run-the-day-one-checks)
-- [Run the app](#run-the-app)
 - [What Nihility is NOT](#what-nihility-is-not)
 - [The problem](#the-problem)
 - [What it does](#what-it-does)
+- [A holder's week, step by step](#a-holders-week-step-by-step)
+- [What you get told, and when](#what-you-get-told-and-when)
 - [Without Centaur, there is no Nihility](#without-centaur-there-is-no-nihility)
 - [How a verdict is decided](#how-a-verdict-is-decided)
 - [Architecture](#architecture)
+- [Where each rule is enforced](#where-each-rule-is-enforced)
 - [Attack → answer](#attack--answer)
+- [Engineering decisions and the traps that taught me something](#engineering-decisions-and-the-traps-that-taught-me-something)
+- [The app](#the-app)
+- [Security](#security)
 - [Limitations](#limitations)
+- [Tech stack](#tech-stack)
+- [Project layout](#project-layout)
+- [Run it yourself](#run-it-yourself)
+- [Configuration](#configuration)
+- [Deploy](#deploy)
+- [Tests](#tests)
 - [Build plan](#build-plan)
 - [Documentation](#documentation)
 - [License](#license)
+
+## Screenshots
+
+All six were taken from the live site on 13 Dec 2026 with a fresh profile that was deleted afterwards.
+
+| | |
+|---|---|
+| ![Holdings](docs/media/holdings.webp) | ![NVIDIA](docs/media/asset.webp) |
+| **Holdings** — three holdings imported in one paste; the NVIDIA reason this holder picked shows *19 of 42 backers still hold long, fewer than half*. | **An asset** — NVIDIA at $128.29; longs got in at $170.28 on average and sit at −23.1% across 57 positions; 57 long against 8 short. |
+| ![Reason](docs/media/reason.webp) | ![Trader](docs/media/trader.webp) |
+| **A reason** — what must be true, what proves it wrong under the dashed line, Centaur's latest check with its source, and where the 42 backers stand: 19 long, 1 short, 22 with no position. | **A trader** — The Long Investor: 40% of positions won over 30 days, median −4.0% over 72 positions, 33 open now with entry, mark and return. |
+| ![Explore](docs/media/explore.webp) | ![Ended](docs/media/ended.webp) |
+| **Explore** — the reasons carrying the most weight across every market today, filterable by stocks, crypto, indices and commodities. | **Ended** — on these holdings, 17 reasons proven wrong in 30 days; 108 of their backers still on the same side, 40 of them with no live reason left. |
 
 ## ▶ Run the day-one checks
 
@@ -116,31 +141,18 @@ Ran 4 tests in 100.941s
 OK
 ```
 
-## Run the app
-
-```bash
-cd web
-npm install
-vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
-node --env-file=.env.local scripts/migrate.mjs
-npm run dev                    # http://localhost:3000, the landing at /, the app at /dashboard
-npm test                       # 110 unit and route tests
-npm run test:contract          # 9 checks against the live Centaur API (needs CENTAUR_API_KEY)
-python3 scripts/e2e_v2.py      # 13-step Firefox walk of a running build: the split, timeline, alert rules, scoreboard, signatures, message escaping
-```
-
-Server environment: `CENTAUR_API_KEY`, `DATABASE_URL` (Postgres), `CRON_SECRET`, `CENTAUR_WEBHOOK_SECRET`,
-`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NIHILITY_SITE_URL`. None of them reach the browser.
-
 ## What Nihility is NOT
 
-- **Not a journal.** You do not write anything. Thesis journals and monitors already exist; they all
-  start from a reason the user types. Nihility starts from reasons people with positions have
-  already stated.
+- **Not a journal.** You do not have to write anything. Thesis journals and monitors already exist;
+  they all start from a reason the user types. Nihility starts from reasons people with positions
+  have already stated. Writing your own note is there if you want it, never required.
 - **Not a news monitor.** No model reads headlines and decides your reason broke.
-- **Not trading advice or a copy-trading tool.** It places no trades and suggests none.
+- **Not trading advice or a copy-trading tool.** It places no trades and suggests none. Following a
+  trader tells you what they did; it does nothing with your money.
 - **Not a claim about motives.** "Still holding" is a position, not a reason; the split below keeps
   those apart.
+- **Not a price app.** Prices appear only where they help read a reason: the mark on traders' open
+  positions, their entries and returns.
 
 ## The problem
 
@@ -155,13 +167,58 @@ keeps score of which reasons survive.
 - **Reason cards** — per holding: title, what must be true, what would prove it wrong, time frame,
   backers, how many still hold, their record.
 - **"This is why I hold"** — one tap adopts a reason; alerts follow only adopted reasons.
+- **Still holding, at a glance** — every reason you hold shows how many of its backers still hold
+  its side, in red once fewer than half do.
+- **Early warning** — when a quarter of the traders on your reason's side close or flip in a day,
+  you hear before the reason ends.
 - **The other side** — the strongest opposing reason and the question both sides argue about.
 - **Ended, with proof** — why and when it ended, the original post, the cited sources.
 - **Proven wrong, still holding** — still holding, moved to another live reason, no live reason left.
+- **Price context** — price now, where each side got in, how each backer's position stands.
 - **Timeline** — support for a reason over time, rebuilt from post dates, then daily snapshots.
-- **Reason scoreboard** — which traders' reasons play out and which get proven wrong.
-- **Quiet by default** — one daily digest; an instant message only when an adopted reason ends or reopens.
+- **Traders** — each backer has a page with their record and open positions; follow one and their
+  moves arrive once a day.
+- **Reason scoreboard** — which traders' reasons play out and which get proven wrong, sortable.
+- **Explore** — top live reasons in every market, recent ends, and where traders piled in this week.
+- **Your own words** — a note per holding with a date to look again, sent back to you on that day.
+- **Quiet by default** — one digest (daily, Mondays or off); an instant message only when an adopted
+  reason ends, reopens or weakens fast.
 - **Public record** — every reason flagged and what happened next, reopens included, with share cards.
+- **No account** — a random key in your browser; a restore link moves it to another device; export
+  and delete are one click each.
+
+## A holder's week, step by step
+
+1. **Monday.** She pastes `NVDA, BTC, VOO` from her broker. VOO is read as the S&P 500, the other two
+   match directly. Each holding shows its strongest live reason, by weight.
+2. She opens NVIDIA, reads *"Hyperscaler AI spending keeps demand for NVIDIA's data-centre compute
+   strong"*, sees the line that would prove it wrong, sees the opposing short case, and taps
+   **This is why I hold**. On Alerts she taps **Connect Telegram** and **Start** in the bot.
+3. **Every morning** the daily job re-reads her reason from Centaur, stores a snapshot, and sends a
+   digest: live, 42 backers, change since yesterday.
+4. **Wednesday.** Traders holding long on that reason drop from 8 to 4 between two reads. She gets an
+   **early warning**. The reason is still live, and the message says so.
+5. **Friday.** Centaur ends the reason as invalidated. Its signed `thesis.ended` webhook reaches
+   Nihility, which verifies the signature, records the event once, answers, and then messages her:
+   *Proven wrong: a reason you hold has ended*, with a link to the sources and to who still holds.
+6. She opens the reason: 19 of 42 backers are still long, and of those, how many have another live
+   reason and how many have none. She decides what to do. Nihility never tells her.
+7. **If Centaur reopens it**, the next daily read sees live again and sends a follow-up. Both events
+   stay in the public record.
+
+## What you get told, and when
+
+| Message | When | Can be switched off |
+|---|---|---|
+| Reason ended (proven wrong, played out, target hit, expired) | the moment Centaur's webhook arrives, or the next daily read if it was missed | no: this is the product |
+| Reason reads live again | the daily read after a reopen | no |
+| Early warning | holders on the reason's side fall by at least a quarter and at least 2 since the last read; once per reason per day | yes |
+| Moves by traders you follow | once a day, one message listing opens, adds, trims and closes | yes |
+| Look again | the date you set on your own note | by clearing the date |
+| Digest | every morning, or Mondays only | yes: daily, Mondays, off |
+
+A short-term end does not alert someone who adopted the reason for the long term; equal or longer
+does. Every send is recorded once per (event, holder), so a retry or a second run never repeats it.
 
 ## Without Centaur, there is no Nihility
 
@@ -172,6 +229,8 @@ keeps score of which reasons survive.
 | The opposing case | `debate.counterpartIds` and `crux` per asset | a one-sided feed |
 | A push when a reason ends | `thesis.ended` webhooks | polling and diffing every thesis |
 | Who still holds after being wrong | backer `holding` joined with live theses on the same side | no public source carries both |
+| Where traders got in and how they stand | `positions/open` with entry, mark and open return | a price feed and no positions |
+| What a trader did today | `events` (open, add, reduce, close) and `traders/stats` | scraping posts |
 
 ## How a verdict is decided
 
@@ -184,8 +243,15 @@ other_live       = still ∩ traders counting on any live reason on the same ass
 no_live_reason   = still − other_live
 ```
 
-The card shows all three; the headline uses `no_live_reason`. Full rules, including the timeline,
-time-frame badges and alerting, are in [docs/DESIGN.md](docs/DESIGN.md#3-decision-rules-all-arithmetic-no-model).
+The card shows all three; the headline uses `no_live_reason`. The early warning is arithmetic too:
+
+```
+weakening  ⇔  before − now ≥ 2  and  (before − now) / before ≥ 0.25
+```
+
+where `before` and `now` are the backers holding side S at the last two daily reads. Full rules,
+including the timeline, time-frame badges and alerting, are in
+[docs/DESIGN.md](docs/DESIGN.md#3-decision-rules-all-arithmetic-no-model).
 
 ## Architecture
 
@@ -193,60 +259,347 @@ time-frame badges and alerting, are in [docs/DESIGN.md](docs/DESIGN.md#3-decisio
 flowchart TB
   subgraph Client["Browser"]
     direction LR
-    UI["Holdings · Reason card · Ended · Record"]
+    UI["dashboard pages<br/>holdings · reason · trader · explore · alerts"]
+    KEY["lib/client/store.ts<br/>random key, never a password"]
   end
-  subgraph Server["Nihility server"]
+  subgraph Server["Nihility server (Next.js on Vercel)"]
     direction LR
-    API["read routes<br/>key stays here"]
-    HOOK["webhook receiver<br/>verifies Centaur-Signature"]
-    SNAP["daily snapshot job"]
-    STORE[("adoptions · snapshots · event log")]
+    API["app/api/*<br/>reads and profile routes"]
+    HOOK["app/api/centaur/webhook<br/>verifies Centaur-Signature"]
+    CRON["app/api/cron/daily<br/>re-read, warn, moves, digest"]
+    DELIVER["lib/deliver.ts<br/>one send per channel"]
+    DB[("Postgres<br/>profiles · adoptions · snapshots · events")]
   end
   subgraph Centaur["Centaur API v2"]
     direction LR
-    REST["assets · theses · traders/stats"]
-    WH["thesis.created / thesis.ended"]
+    REST["assets · theses · positions · events · traders"]
+    WH["thesis.ended webhook"]
   end
   subgraph Out["Delivery"]
     direction LR
     TG["Telegram bot"]
-    MAIL["email digest"]
   end
   UI --> API
+  KEY --> API
   API --> REST
+  API --> DB
   WH --> HOOK
-  HOOK --> STORE
-  SNAP --> REST
-  SNAP --> STORE
-  HOOK --> TG
-  HOOK --> MAIL
+  HOOK --> DB
+  CRON --> REST
+  CRON --> DB
+  HOOK --> DELIVER
+  CRON --> DELIVER
+  DELIVER --> TG
 ```
 
-The browser only talks to the Nihility server; the server alone holds the API key and the webhook
-secret. Built: Next.js on Vercel (`web/`), Postgres for adoptions, events and snapshots, Vercel Cron for the daily read.
+The browser only talks to the Nihility server: the Centaur key, the webhook secret, the bot token
+and the database URL live on the server and are imported only by `server-only` modules. Centaur
+talks to the server through one signed webhook, and the server talks to people through
+`lib/deliver.ts`, which already carries the email channel for the day it is switched on.
+
+### One end, from Centaur to a phone
+
+```mermaid
+sequenceDiagram
+  participant C as Centaur
+  participant W as /api/centaur/webhook
+  participant D as Postgres
+  participant T as Telegram
+  C->>W: POST thesis.ended + Centaur-Signature
+  W->>W: HMAC-SHA256 over the raw body, 300 s window
+  W->>D: INSERT event ON CONFLICT (id) DO NOTHING
+  W-->>C: 200 {ok: true}
+  Note over W: the sends run after the response
+  W->>D: adopters of this reason with a channel and no record yet
+  W->>T: sendMessage per adopter
+  W->>D: one notifications row per (event, holder)
+```
+
+### Components
+
+| Part | File | Job |
+|---|---|---|
+| Centaur client | `web/lib/centaur/client.ts` | typed reads; cached an hour (a day for asset names); the key never leaves the server |
+| Rules | `web/lib/rules.ts` | every decision as a pure function: split, warning, time frames, scoreboard, ticker parsing, fund aliases |
+| Reads | `web/lib/reads.ts` | composes Centaur reads into the views the pages need |
+| Store | `web/lib/store.ts` | profiles, holdings, adoptions, notes, follows, settings, export, delete, the empty-profile janitor |
+| Alerts | `web/lib/alerts.ts` | the daily job, end and reopen events, early warnings, followed moves, reminders, digests |
+| Delivery | `web/lib/deliver.ts` | sends one message on every channel a holder has; succeeds if any channel delivered |
+| Signature | `web/lib/signature.ts` | `Centaur-Signature` check, rotation-aware, constant-time compares |
+| Telegram | `web/lib/telegram.ts` | bot calls, one-time link codes, HTML escaping |
+| Client store | `web/lib/client/store.ts` | the visitor key, optimistic saves, every action waits for the key |
+
+### HTTP surface
+
+| Route | Method | What it does |
+|---|---|---|
+| `/api/assets/search?q=` | GET | assets by name or ticker; a fund ticker leads with the asset it tracks |
+| `/api/assets/{id}` | GET | live and ended reasons, open positions, price summary |
+| `/api/assets/{id}/split` | GET | the still-holding split for each ended reason on the asset |
+| `/api/reasons/{id}` | GET | one reason with backers, the other side, timeline and split |
+| `/api/reasons/{id}/snapshots` | GET | the daily record of a followed reason |
+| `/api/traders/{id}` | GET | a trader's record, open positions and recent moves |
+| `/api/explore?state=live\|ended\|moving&class=` | GET | market-wide reasons, recent ends, where traders piled in |
+| `/api/scoreboard?assets=` | GET | traders by how their reasons ended |
+| `/api/record` | GET | every end and reopen Nihility has seen |
+| `/api/status` | GET | which services are configured, last webhook delivery, last daily run |
+| `/api/me` | GET, POST | read the profile; make a key on first visit |
+| `/api/me/holdings`, `/api/me/holdings/import` | POST, DELETE | add or remove a holding; import a list or broker CSV |
+| `/api/me/adoptions` | POST, DELETE | "This is why I hold" |
+| `/api/me/notes`, `/api/me/settings`, `/api/me/follows` | PUT, POST, DELETE | own reason, alert settings, followed traders |
+| `/api/me/telegram`, `/api/me/telegram/test` | POST, DELETE | link code for the bot; a test message, one a minute |
+| `/api/me/export` | GET, DELETE | download everything; delete everything |
+| `/api/centaur/webhook` | POST | signed `thesis.ended` deliveries |
+| `/api/telegram/webhook` | POST | the bot's updates, behind Telegram's secret header |
+| `/api/cron/daily` | GET | the daily job, behind the cron bearer |
+
+### Data model
+
+| Table | Holds |
+|---|---|
+| `profiles` | one row per browser key, stored as the SHA-256 of the key |
+| `holdings`, `adoptions`, `notes`, `follows`, `settings` | what a holder saved |
+| `telegram_chats`, `telegram_links` | linked chats and one-time link codes (an hour) |
+| `snapshots` | per reason per day: state, backers, holders on the side |
+| `events` | every end and reopen, keyed by Centaur's event id |
+| `notifications` | one row per (event, holder): sent or the error |
+| `trader_cursor` | how far each followed trader's moves have been read |
+| `runs` | each daily job's summary |
+| `email_subs` | the planned email channel; empty while it is off |
+
+## Where each rule is enforced
+
+| Rule | Module | The test that covers it |
+|---|---|---|
+| The split always adds up | `web/lib/rules.ts` | `always adds up: still = other + none` |
+| A both-sides reason has nobody "still on its side" | `web/lib/rules.ts` | `a both-sides thesis has nobody still on its side` |
+| A short-term end does not alert a long-term holder | `web/lib/rules.ts` | `a short-term end does not alert a long-term holder; equal or longer does` |
+| An early warning needs a real drop | `web/lib/rules.ts` | `warns only on a real drop in holders on the side` |
+| An early warning goes once per reason per day | `web/lib/alerts.ts` | `uses a per-day event id so a second run the same day does not repeat` |
+| A scoreboard share needs 5 ended reasons | `web/lib/rules.ts` | `tallies ends per trader and gives a share only at the minimum sample` |
+| A failed send never stops the run | `web/lib/alerts.ts` | `records a failed send instead of throwing, so the run carries on` |
+| A thesis title can never inject HTML into a message | `web/lib/rules.ts` | `an end message never carries raw HTML from the thesis title` |
+| Only signed, fresh, untampered webhooks count | `web/lib/signature.ts` | `refuses unsigned, wrongly signed, stale and tampered deliveries` |
+| A replayed end is recorded once | `web/app/api/centaur/webhook/route.ts` | `accepts a signed end, records it once and notifies after the response` |
+| Every fund alias points at the right asset | `web/lib/rules.ts` | `every fund alias points at the asset it says it tracks` (live) |
+| Empty profiles are dropped, saved ones never | `web/lib/store.ts` | `deletes only profiles older than the window with nothing stored under them` |
 
 ## Attack → answer
 
 | Abuse or failure | Answer | Test |
 |---|---|---|
-| A post carries HTML or prompt text | rendered as React text; escaped in Telegram HTML; never passed to a model | `web/tests/rules.test.ts` |
-| Forged webhook delivery | `Centaur-Signature` verified on the raw body; unsigned or stale dropped | `web/tests/signature.test.ts` |
-| Replayed delivery | deduplicated on event `id` (primary key) | `events` table, `ON CONFLICT DO NOTHING` |
-| A reason reopens after an alert | the daily re-read sends a follow-up; both events stay in the record | `web/lib/alerts.ts` |
-| "Still holding" read as "holding because of it" | the three-way split; headline uses `no_live_reason` | `test_3_still_holding_after_invalidation_is_split_honestly` |
-| API key reaches the browser | `server-only` modules; the browser calls `/api/*` only | `web/lib/centaur/client.ts` |
+| A post carries HTML or prompt text | rendered as React text; escaped in Telegram HTML; never passed to a model | `escapes the characters Telegram HTML parses` |
+| Forged webhook delivery | `Centaur-Signature` verified on the raw body; unsigned or stale dropped | `refuses unsigned, wrongly signed, stale and tampered deliveries` |
+| Replayed delivery | deduplicated on the event `id`, the primary key | `accepts a signed end, records it once and notifies after the response` |
+| Someone calls the daily job | bearer checked in constant time; 401 otherwise | `refuses a missing or wrong bearer` |
+| Oversized or broken request bodies | 8 KB cap (64 KB for import), 413 above it, 400 on bad JSON | `refuses a body over 64 KB`, `refuses a missing key, a bad key and broken JSON` |
+| Unbounded lists | 30 holdings, 20 followed traders, 2,000-character notes | `stops at 30 holdings`, `caps follows at 20` |
+| A reason reopens after an alert | the daily re-read sends a follow-up; both events stay in the record | `status changes` |
+| "Still holding" read as "holding because of it" | the three-way split; the headline uses `no_live_reason` | `test_3_still_holding_after_invalidation_is_split_honestly` |
+| API key reaches the browser | `server-only` modules; the browser calls `/api/*` only; the production bundle was searched and holds none | `web/scripts/check-all.sh` |
+| Centaur changes a field Nihility reads | contract tests against the live API fail first | `open positions carry the fields the price panel reads` |
+
+## Engineering decisions and the traps that taught me something
+
+- **The verdict is borrowed, never computed.** Nihility could have scored reasons with a model. It
+  does not: an end is Centaur's published end, with its citations, or nothing. Every verdict a
+  holder sees can be checked against a public source, and none of them is ours.
+- **"Still holding" is split three ways.** A backer still long after being proven wrong might hold
+  for another live reason. Counting them as stubborn would be a lie, so the card separates
+  *another live reason* from *no live reason left* and headlines only the second.
+- **The webhook answers first and sends after.** Centaur gets its 200 as soon as the event is
+  stored; the Telegram sends run after the response. Dedupe is the event id as a primary key, so a
+  retry from Centaur is a no-op, and each send is one `notifications` row per (event, holder).
+- **The daily re-read exists because webhooks only announce ends.** A reopen arrives as nothing.
+  The daily job reads every adopted reason fresh, compares it with the last state, and turns a
+  difference in either direction into an event. It also catches ends missed while the endpoint was
+  down.
+- **Trap: Centaur caps a reasons page at 50.** Asking for 60 returns a 422, and the first deploy of
+  Explore showed an error for every visitor. The cap is in the client now, and a contract test asks
+  for 51 and expects the refusal, so a change on Centaur's side shows up as a red test, not a broken
+  page.
+- **Trap: the trade-events read wants a full ISO datetime.** `startTime=2026-11-01` is refused;
+  `2026-11-01T00:00:00.000Z` is accepted. The trader page failed on the first try in the browser
+  walk. Pinned by `trade events need a full ISO datetime, not a bare date`.
+- **Trap: an asset id from memory.** The first fund-alias table mapped ether to id 1027, which on
+  Centaur is General Motors. The contract test that checks every alias name against the live
+  directory caught it before it shipped; ether is 10.
+- **Trap: a Postgres `date` read through JavaScript.** A review date of 15 Jan came back as 14 Jan:
+  the driver turns `date` into a `Date` at local midnight, and the server runs in UTC while the
+  owner sits at UTC+5:30. The column is read as `::text` now.
+- **Trap: clicks before the key exists.** On a first visit the key request is in flight for a
+  moment; an import clicked in that window went out without a key and failed. Every action now
+  awaits the key, and the browser walk starts with exactly that click.
+- **Trap: two quick settings changes.** Changing the digest and then a switch disabled the switch
+  while the first save ran, and the second tap was lost. Settings now show at once and save one
+  after another, each from the latest choices.
+- **The early warning has two floors.** A quarter of holders gone is meaningful on a reason with
+  eight; one of four leaving is noise. It needs both a 25% drop and at least two traders.
+- **The browser key is the account.** No email, no password. The server stores the SHA-256 of the
+  key, so a database leak does not hand out working keys. Moving devices is a restore link, and the
+  key is cleared from the address bar after it is read.
+
+## The app
+
+| Page | What a holder does there |
+|---|---|
+| `/` | the landing |
+| `/dashboard` | add holdings (search, paste or CSV), see the top live reason for each, your reasons with how many still hold, your own notes |
+| `/dashboard/asset/{id}` | price now and both sides' entries, open long and short counts, every live and ended reason, "This is why I hold" |
+| `/dashboard/reason/{id}` | the tripwire, Centaur's latest check, the end proof, the split, the timeline, the daily record, backers with returns, the other side, share |
+| `/dashboard/trader/{id}` | a trader's record, open positions and moves; follow |
+| `/dashboard/explore` | top live reasons by market, recent ends, where traders piled in this week |
+| `/dashboard/ended` | reasons on your holdings that ended in 30 days, by outcome, with the split |
+| `/dashboard/scoreboard` | traders by how their reasons ended; sort, floor, search |
+| `/dashboard/alerts` | Telegram connect and test, what to send, followed traders, restore link, export, delete |
+| `/dashboard/record` | every end and reopen Nihility has seen |
+| `/docs/*` | the pitch, design, evidence, build plan and checks |
+
+## Security
+
+- **Secrets stay on the server.** The Centaur key, webhook secret, bot token, cron bearer and
+  database URL are read only in `server-only` modules. `web/scripts/check-all.sh` downloads the
+  production JavaScript and searches it for each secret's prefix; the last run found 0.
+- **Every inbound call is authenticated.** Centaur webhooks by HMAC signature with a 300-second
+  window and rotation support; Telegram's webhook by its secret header; the daily job by a bearer;
+  all compared in constant time.
+- **Visitor keys are hashed at rest.** 32 random bytes in the browser; SHA-256 in the database.
+- **Inputs are bounded and validated.** Body size caps, typed parsing with clear 4xx codes, list
+  limits, rate limits on test messages.
+- **Nothing a trader writes is trusted.** Thesis titles and post text are rendered as text and
+  escaped for Telegram; nothing is passed to a model.
+- **Data control.** Export everything as JSON or delete everything from the Alerts page; deletion
+  cascades to every table.
+- **Reporting.** Open a private security advisory on this repository, or message
+  [@subheeksh](https://x.com/subheeksh).
 
 ## Limitations
 
 - **Counts are "at least".** Hidden or muted traders and the 50-backer page cap can hide backers.
 - **Reasons can reopen.** Centaur recomputes daily; Nihility says "ended as of <date>".
-- **Daily, not live.** Theses update once a day.
+- **Daily, not live.** Theses, snapshots, early warnings and followed moves update once a day. Only
+  ends arrive the moment Centaur sends them.
 - **History is partial before launch.** The detail read returns a subset of each backer's reasons
   (83 of 128 for the sample thesis), so the backfilled timeline is a lower bound.
+- **Prices are Centaur's marks.** The price panel reads the mark on traders' open positions; an asset
+  nobody holds shows no price.
+- **Telegram is the only channel today.** Email is built and switched off.
+- **Some funds are not in Centaur's directory.** Common index, metal and crypto funds are mapped to
+  the asset they track; any other unknown ticker is reported back as not found.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| App | Next.js 16 (App Router), React 19, TypeScript 6 (strict) |
+| UI | Tailwind CSS 4, Base UI components, Geist and Red Hat Mono, Recharts |
+| State | Zustand in the browser |
+| Data | Centaur API v2 (REST and webhooks) |
+| Storage | Postgres (Neon serverless driver) |
+| Jobs | Vercel Cron, once a day |
+| Delivery | Telegram Bot API |
+| Tests | Vitest (unit, route, contract), Playwright on Firefox (browser walks), Python `unittest` (day-one checks) |
+| Hosting | Vercel |
+
+## Project layout
+
+```
+.
+├── docs/                     pitch, design, evidence, build plan, README captures (docs/media)
+├── experiments/              day-one checks against the live API, with their verbatim output
+└── web/                      the app (Next.js)
+    ├── app/
+    │   ├── api/              28 routes: reads, profile, webhooks, cron
+    │   ├── dashboard/        holdings, asset, reason, trader, explore, ended, scoreboard, alerts, record
+    │   ├── docs/             the documents, served on the site
+    │   └── email/            the unsubscribe page for the planned email channel
+    ├── components/
+    │   ├── dash/             shell, reason parts, price panel, follow button
+    │   └── ui/               base components
+    ├── db/schema.sql         every table, applied by scripts/migrate.mjs
+    ├── lib/                  rules, reads, store, alerts, delivery, Centaur and Telegram clients
+    ├── public/               the landing
+    ├── scripts/              migrations, checks, browser walks, production proofs
+    └── tests/                unit and route tests; tests/contract runs against the live API
+```
+
+## Run it yourself
+
+```bash
+cd web
+npm install
+vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
+node --env-file=.env.local scripts/migrate.mjs
+npm run dev                    # http://localhost:3000: the landing at /, the app at /dashboard
+```
+
+| Command | What it runs |
+|---|---|
+| `npm test` | 110 unit and route tests (the 9 contract tests skip without a key) |
+| `npm run test:contract` | 9 checks against the live Centaur API (needs `CENTAUR_API_KEY`) |
+| `npm run typecheck` | strict TypeScript over the whole app |
+| `npm run build` | the production build |
+| `python3 scripts/e2e_firefox.py [url]` | 13-step Firefox walk: landing links, add, adopt, reload, reason, every page; deletes its profile |
+| `python3 scripts/e2e_v2.py [url]` | 13-step Firefox walk: import, fund tickers, own reason, trader, follow, settings, export, restore link on a phone, scoreboard, explore, delete |
+| `bash scripts/smoke-v2.sh [url]` | API smoke for import, notes, settings, follows, explore, export and delete |
+| `bash scripts/check-all.sh` | everything above against production, plus guards, the bundle secret search and the database audit |
+| `node --env-file=.env.local scripts/tg-proof.mjs info\|test\|end\|restore` | a real Telegram test message and a practice end through the signed webhook, then put back |
+| `python3 -m unittest -v experiments/test_day_one.py` | the four day-one data checks |
+
+## Configuration
+
+| Variable | Used by | Notes |
+|---|---|---|
+| `CENTAUR_API_KEY` | every read | server only |
+| `DATABASE_URL` | the store | Postgres connection string |
+| `CENTAUR_WEBHOOK_SECRET` | the webhook | `CENTAUR_WEBHOOK_SECRET_PREVIOUS` is also accepted during a rotation |
+| `CRON_SECRET` | the daily job | sent by Vercel Cron as a bearer |
+| `TELEGRAM_BOT_TOKEN` | the bot | |
+| `TELEGRAM_WEBHOOK_SECRET` | the bot's webhook | Telegram sends it as a header |
+| `NIHILITY_SITE_URL` | links in messages and share cards | `https://nihility-app.vercel.app` in production |
+| `BREVO_API_KEY`, `EMAIL_FROM` | the planned email channel | unset: the Email panel stays hidden and nothing is sent |
+
+None of them reach the browser.
+
+## Deploy
+
+```bash
+vercel link                                  # the project root is web/
+vercel env add CENTAUR_API_KEY production    # and the rest from the table above
+node --env-file=.env.local scripts/migrate.mjs
+vercel deploy --prod
+curl -X POST https://<your-domain>/api/telegram/setup -H "Authorization: Bearer $CRON_SECRET"   # points the bot at the site
+```
+
+Register `https://<your-domain>/api/centaur/webhook` with Centaur for `thesis.ended` and put its
+signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/vercel.json`
+(06:30 UTC). Pushes to `main` deploy to production.
+
+## Tests
+
+| Suite | File | Tests |
+|---|---|---|
+| Rules: split, time frames, escaping, scoreboard, tickers, fund aliases, warnings | `web/tests/rules.test.ts` | 23 |
+| Routes: import, notes, settings, follows, search, explore, webhook, cron | `web/tests/routes.test.ts` | 34 |
+| Daily job: early warnings, followed moves, reminders, digest, both channels, janitor | `web/tests/alerts.test.ts` | 15 |
+| The planned email channel: payload, conversion, confirm, unsubscribe | `web/tests/email.test.ts` | 31 |
+| Webhook signatures against Centaur's published vectors | `web/tests/signature.test.ts` | 5 |
+| Price formatting | `web/tests/price.test.ts` | 2 |
+| **Unit and route total** | | **110** |
+| Contract tests against the live Centaur API | `web/tests/contract/centaur.contract.test.ts` | 9 |
+| Day-one data checks | `experiments/test_day_one.py` | 4 |
+| Browser walks on Firefox, run against production | `web/scripts/e2e_firefox.py`, `web/scripts/e2e_v2.py` | 13 + 13 steps |
+
+The route tests run the real handlers with Centaur, the database and Telegram replaced by in-memory
+fakes; the contract tests are the other half, pinning the live API's shapes and limits so a change
+there fails a test before it fails a page. Two of them caught real breakage during the build (the
+50-per-page cap and the datetime format), and the alias test caught a wrong asset id before it
+shipped.
 
 ## Build plan
 
-Ten steps, each with an acceptance line, in [docs/BUILD.md](docs/BUILD.md).
+Ten steps, each with an acceptance line, all done, plus a **Later** list (email alerts, broker
+sync, earnings calendar) in [docs/BUILD.md](docs/BUILD.md).
 
 ## Documentation
 
@@ -254,7 +607,7 @@ Ten steps, each with an acceptance line, in [docs/BUILD.md](docs/BUILD.md).
 |---|---|
 | [docs/PITCH.md](docs/PITCH.md) | the full pitch: problem, features, why Centaur, demo, limits |
 | [docs/DESIGN.md](docs/DESIGN.md) | data contract, screens, decision rules, threats, open checks |
-| [docs/BUILD.md](docs/BUILD.md) | build steps and acceptance criteria |
+| [docs/BUILD.md](docs/BUILD.md) | build steps, acceptance criteria, and what comes later |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | every figure with its source, and related products |
 | [experiments/README.md](experiments/README.md) | the day-one checks and their verbatim output |
 
