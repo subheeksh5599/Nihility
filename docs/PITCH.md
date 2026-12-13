@@ -31,7 +31,7 @@ and nobody keeps score of whether those reasons survive.
 6. **Timeline.** How support for a reason grew and faded, rebuilt from the dates of the posts that
    voiced it.
 7. **Reason scoreboard.** Which traders' reasons tend to play out and which get proven wrong.
-8. **Quiet by default.** One daily digest; an instant message only when a reason you adopted ends
+8. **You choose when.** One round-up at the hour you pick, sent only on days something changed; an instant message only when a reason you adopted ends
    or reopens.
 9. **Public record.** Every reason Nihility flagged and what happened to it afterwards, reopens
    included, with a share card per reason.

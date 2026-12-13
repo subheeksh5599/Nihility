@@ -61,7 +61,7 @@ backer list caps at 50 and each backer's reason list can be shorter than `reason
 is long term.
 
 **Alerting.** Instant push only when a reason the user adopted ends or reopens. Everything else
-goes into one daily digest. Webhook deliveries are deduplicated on the event `id`.
+goes into one round-up at the hour the holder picks, sent only when something in it is new. Webhook deliveries are deduplicated on the event `id`.
 
 **Reason scoreboard.** Per trader, over the ended theses they backed: played out, target hit,
 invalidated, expired. Shown as counts with the sample size, never as a bare percentage below a

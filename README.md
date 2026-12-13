@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-live-2ecc71)
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/tests-110%20unit%20%2B%209%20contract%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/tests-127%20unit%20%2B%209%20contract%20passing-2ecc71)
 ![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -47,17 +47,18 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Ended view and the still-holding split | Live | for Bitcoin on 12 Dec 2026 the app shows 10 invalidated reasons, 61 still holding, 22 with no live reason; `experiments/centaur.py` gives the same 10 / 61 / 22 |
 | Centaur `thesis.ended` webhook | Live | endpoint registered; Centaur's signed test delivery was accepted on 12 Dec 2026; signatures checked against the published test vectors (`web/tests/signature.test.ts`) |
 | Daily re-read (catches ends and reopens) | Live | Vercel Cron at 06:30 UTC; a forced reopen was detected on the production database and then removed |
-| Telegram alerts and digest | Live | a real phone received a test message and an end alert sent through the signed webhook path on 13 Dec 2026 (`web/scripts/tg-proof.mjs`) |
+| Telegram alerts and round-up | Live | a real phone received a test message and an end alert sent through the signed webhook path on 13 Dec 2026 (`web/scripts/tg-proof.mjs`) |
 | Early warning before an end | Live | a Telegram message when traders on a reason's side fall by a quarter, and by 2 or more, since the last read |
 | Still holding, per reason you hold | Live | each adopted reason on Holdings says how many backers still hold its side, in red under half |
 | Price context | Live | price now, each side's average entry and open return, each backer's open return, from Centaur's open positions |
 | Explore | Live | `/dashboard/explore`: top live reasons, recently ended, where traders piled in this week, by market |
-| Trader page and follow | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions, moves in the last 30 days; a followed trader's opens, adds, trims and closes arrive once a day |
+| Trader page and follow | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions, moves in the last 30 days; a followed trader's opens, adds, trims and closes arrive in your round-up |
 | Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; sort by least or most often wrong; a share only from 5 reasons up |
 | Public record | Live | `/dashboard/record`; fills as ends arrive |
-| Your own reason | Live | a note per holding with a date to look again; Telegram reminder on that date |
+| Your own reason | Live | a note per holding with a date to look again; it comes back in your round-up on that date |
 | Import | Live | paste tickers or a broker CSV; VOO, SPY, IVV, QQQM, IWM, GLD, IAU, IBIT and more read as the asset they track |
-| Settings, restore link, export, delete | Live | digest daily, Mondays or off; a link that opens your list on another device; JSON download; delete everything |
+| You choose when | Live | ends and reopens arrive at once; everything else waits for one round-up at the hour you pick, in your time zone, and only on days something changed (or Mondays, or off) |
+| Restore link, export, delete | Live | a link that opens your list on another device; JSON download; delete everything |
 | Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
 | Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
@@ -177,12 +178,12 @@ keeps score of which reasons survive.
 - **Price context** — price now, where each side got in, how each backer's position stands.
 - **Timeline** — support for a reason over time, rebuilt from post dates, then daily snapshots.
 - **Traders** — each backer has a page with their record and open positions; follow one and their
-  moves arrive once a day.
+  moves arrive in your round-up.
 - **Reason scoreboard** — which traders' reasons play out and which get proven wrong, sortable.
 - **Explore** — top live reasons in every market, recent ends, and where traders piled in this week.
 - **Your own words** — a note per holding with a date to look again, sent back to you on that day.
-- **Quiet by default** — one digest (daily, Mondays or off); an instant message only when an adopted
-  reason ends, reopens or weakens fast.
+- **You choose when** — ends and reopens arrive at once. Everything else waits for one round-up at
+  the hour you pick, sent only on days something changed. Never the same news twice.
 - **Public record** — every reason flagged and what happened next, reopens included, with share cards.
 - **No account** — a random key in your browser; a restore link moves it to another device; export
   and delete are one click each.
@@ -194,10 +195,11 @@ keeps score of which reasons survive.
 2. She opens NVIDIA, reads *"Hyperscaler AI spending keeps demand for NVIDIA's data-centre compute
    strong"*, sees the line that would prove it wrong, sees the opposing short case, and taps
    **This is why I hold**. On Alerts she taps **Connect Telegram** and **Start** in the bot.
-3. **Every morning** the daily job re-reads her reason from Centaur, stores a snapshot, and sends a
-   digest: live, 42 backers, change since yesterday.
-4. **Wednesday.** Traders holding long on that reason drop from 8 to 4 between two reads. She gets an
-   **early warning**. The reason is still live, and the message says so.
+3. On Alerts she sets her round-up to **9:00 am**. Every day the job re-reads her reason from Centaur
+   and stores a snapshot; at 9:00 her time she hears only if something moved by at least two
+   traders since she was last told. Most days she hears nothing.
+4. **Wednesday.** Traders holding long on that reason drop from 8 to 4 between two reads. Her 9:00
+   round-up opens with an **early warning**. The reason is still live, and the message says so.
 5. **Friday.** Centaur ends the reason as invalidated. Its signed `thesis.ended` webhook reaches
    Nihility, which verifies the signature, records the event once, answers, and then messages her:
    *Proven wrong: a reason you hold has ended*, with a link to the sources and to who still holds.
@@ -208,17 +210,29 @@ keeps score of which reasons survive.
 
 ## What you get told, and when
 
-| Message | When | Can be switched off |
-|---|---|---|
-| Reason ended (proven wrong, played out, target hit, expired) | the moment Centaur's webhook arrives, or the next daily read if it was missed | no: this is the product |
-| Reason reads live again | the daily read after a reopen | no |
-| Early warning | holders on the reason's side fall by at least a quarter and at least 2 since the last read; once per reason per day | yes |
-| Moves by traders you follow | once a day, one message listing opens, adds, trims and closes | yes |
-| Look again | the date you set on your own note | by clearing the date |
-| Digest | every morning, or Mondays only | yes: daily, Mondays, off |
+Two kinds of message, and the holder sets the second one on the Alerts page.
 
+| Message | When it arrives | What the holder controls |
+|---|---|---|
+| Reason ended (proven wrong, played out, target hit, expired) | at once: the moment Centaur's webhook arrives, or the next daily read if it was missed | nothing: this is the product |
+| Reason reads live again | at once, after the daily read sees it | nothing |
+| **The round-up** | one message at the hour the holder picks, in their own time zone | the hour; the mode; each section below |
+
+The round-up holds only what is new, in this order, and is not sent at all when every part is empty:
+
+| Section | In it when | Switch |
+|---|---|---|
+| Early warnings | traders on a held reason's side fell by a quarter and by at least 2 in a day | on or off |
+| What moved on your reasons | a held reason's backers, or traders still on its side, changed by 2 or more since the holder was last told | mode: *when something changed* |
+| Your reasons this week | it is Monday in the holder's time zone | mode: *Mondays* |
+| Moves by traders you follow | a followed trader opened, added to, trimmed or closed a position | on or off |
+| Look again | the date the holder set on their own note | clearing the date |
+
+Small wiggles never send anything: the baseline moves only when the holder is told, so a slow
+drift of one trader a day adds up and is reported once it reaches two. A round-up goes out at most
+once a day, a quiet day sets nothing off later that day, and every queued item is sent once.
 A short-term end does not alert someone who adopted the reason for the long term; equal or longer
-does. Every send is recorded once per (event, holder), so a retry or a second run never repeats it.
+does.
 
 ## Without Centaur, there is no Nihility
 
@@ -266,7 +280,8 @@ flowchart TB
     direction LR
     API["app/api/*<br/>reads and profile routes"]
     HOOK["app/api/centaur/webhook<br/>verifies Centaur-Signature"]
-    CRON["app/api/cron/daily<br/>re-read, warn, moves, digest"]
+    CRON["app/api/cron/daily<br/>re-read, queue warnings and moves"]
+    HOURLY["app/api/cron/hourly<br/>round-ups at each holder's hour"]
     DELIVER["lib/deliver.ts<br/>one send per channel"]
     DB[("Postgres<br/>profiles · adoptions · snapshots · events")]
   end
@@ -287,8 +302,9 @@ flowchart TB
   HOOK --> DB
   CRON --> REST
   CRON --> DB
+  HOURLY --> DB
   HOOK --> DELIVER
-  CRON --> DELIVER
+  HOURLY --> DELIVER
   DELIVER --> TG
 ```
 
@@ -323,7 +339,7 @@ sequenceDiagram
 | Rules | `web/lib/rules.ts` | every decision as a pure function: split, warning, time frames, scoreboard, ticker parsing, fund aliases |
 | Reads | `web/lib/reads.ts` | composes Centaur reads into the views the pages need |
 | Store | `web/lib/store.ts` | profiles, holdings, adoptions, notes, follows, settings, export, delete, the empty-profile janitor |
-| Alerts | `web/lib/alerts.ts` | the daily job, end and reopen events, early warnings, followed moves, reminders, digests |
+| Alerts | `web/lib/alerts.ts` | the daily read, end and reopen events, the queue of warnings, moves and reminders, and the round-up sender |
 | Delivery | `web/lib/deliver.ts` | sends one message on every channel a holder has; succeeds if any channel delivered |
 | Signature | `web/lib/signature.ts` | `Centaur-Signature` check, rotation-aware, constant-time compares |
 | Telegram | `web/lib/telegram.ts` | bot calls, one-time link codes, HTML escaping |
@@ -351,18 +367,21 @@ sequenceDiagram
 | `/api/me/export` | GET, DELETE | download everything; delete everything |
 | `/api/centaur/webhook` | POST | signed `thesis.ended` deliveries |
 | `/api/telegram/webhook` | POST | the bot's updates, behind Telegram's secret header |
-| `/api/cron/daily` | GET | the daily job, behind the cron bearer |
+| `/api/cron/daily` | GET | the daily read: snapshots, ends, reopens, and queued warnings, moves and reminders; behind the cron bearer |
+| `/api/cron/hourly` | GET | sends each holder's round-up once their hour has come; behind the cron bearer |
 
 ### Data model
 
 | Table | Holds |
 |---|---|
 | `profiles` | one row per browser key, stored as the SHA-256 of the key |
-| `holdings`, `adoptions`, `notes`, `follows`, `settings` | what a holder saved |
+| `holdings`, `adoptions`, `notes`, `follows` | what a holder saved; each adoption also keeps what the holder was last told about it |
+| `settings` | round-up mode, hour, time zone, the two switches, and the day of the last round-up |
 | `telegram_chats`, `telegram_links` | linked chats and one-time link codes (an hour) |
 | `snapshots` | per reason per day: state, backers, holders on the side |
 | `events` | every end and reopen, keyed by Centaur's event id |
 | `notifications` | one row per (event, holder): sent or the error |
+| `pending` | warnings, followed moves and reminders waiting for a holder's round-up, each queued once |
 | `trader_cursor` | how far each followed trader's moves have been read |
 | `runs` | each daily job's summary |
 | `email_subs` | the planned email channel; empty while it is off |
@@ -375,7 +394,11 @@ sequenceDiagram
 | A both-sides reason has nobody "still on its side" | `web/lib/rules.ts` | `a both-sides thesis has nobody still on its side` |
 | A short-term end does not alert a long-term holder | `web/lib/rules.ts` | `a short-term end does not alert a long-term holder; equal or longer does` |
 | An early warning needs a real drop | `web/lib/rules.ts` | `warns only on a real drop in holders on the side` |
-| An early warning goes once per reason per day | `web/lib/alerts.ts` | `uses a per-day event id so a second run the same day does not repeat` |
+| An early warning is queued once per reason per day | `web/lib/alerts.ts` | `queues a warning once per reason per day, however often the job runs` |
+| Nothing but an end goes out before the holder's hour | `web/lib/alerts.ts` | `sends nothing at once: a warning waits for the holder's own hour` |
+| A quiet day sends nothing | `web/lib/alerts.ts` | `sends nothing on a day with nothing new, and does not try again later that day` |
+| A change must be at least two to be news | `web/lib/rules.ts` | `names what moved by at least two, and stays quiet on smaller wiggles` |
+| An end is never repeated in a round-up | `web/lib/rules.ts` | `never repeats an end or reopen, and the first look is only a baseline` |
 | A scoreboard share needs 5 ended reasons | `web/lib/rules.ts` | `tallies ends per trader and gives a share only at the minimum sample` |
 | A failed send never stops the run | `web/lib/alerts.ts` | `records a failed send instead of throwing, so the run carries on` |
 | A thesis title can never inject HTML into a message | `web/lib/rules.ts` | `an end message never carries raw HTML from the thesis title` |
@@ -430,9 +453,15 @@ sequenceDiagram
 - **Trap: clicks before the key exists.** On a first visit the key request is in flight for a
   moment; an import clicked in that window went out without a key and failed. Every action now
   awaits the key, and the browser walk starts with exactly that click.
-- **Trap: two quick settings changes.** Changing the digest and then a switch disabled the switch
+- **Trap: two quick settings changes.** Changing the round-up mode and then a switch disabled the switch
   while the first save ran, and the second tap was lost. Settings now show at once and save one
   after another, each from the latest choices.
+- **Trap: a digest with nothing new is spam.** The first version sent every holder a list of their
+  reasons every morning, and running the job twice sent it twice. Now ends are instant, everything
+  else waits for one round-up at the holder's own hour, a round-up with nothing new is not sent, and
+  each holder gets at most one a day. Vercel's free plan runs a cron only once a day, so an hourly
+  GitHub Actions schedule calls the sender, which checks "hour reached and not yet sent today"
+  rather than "this exact hour", so a late run still delivers and a repeated run sends nothing.
 - **The early warning has two floors.** A quarter of holders gone is meaningful on a reason with
   eight; one of four leaving is noise. It needs both a 25% drop and at least two traders.
 - **The browser key is the account.** No email, no password. The server stores the SHA-256 of the
@@ -451,7 +480,7 @@ sequenceDiagram
 | `/dashboard/explore` | top live reasons by market, recent ends, where traders piled in this week |
 | `/dashboard/ended` | reasons on your holdings that ended in 30 days, by outcome, with the split |
 | `/dashboard/scoreboard` | traders by how their reasons ended; sort, floor, search |
-| `/dashboard/alerts` | Telegram connect and test, what to send, followed traders, restore link, export, delete |
+| `/dashboard/alerts` | Telegram connect and test, when you hear (round-up hour and mode, warnings, followed moves), followed traders, restore link, export, delete |
 | `/dashboard/record` | every end and reopen Nihility has seen |
 | `/docs/*` | the pitch, design, evidence, build plan and checks |
 
@@ -477,8 +506,10 @@ sequenceDiagram
 
 - **Counts are "at least".** Hidden or muted traders and the 50-backer page cap can hide backers.
 - **Reasons can reopen.** Centaur recomputes daily; Nihility says "ended as of <date>".
-- **Daily, not live.** Theses, snapshots, early warnings and followed moves update once a day. Only
-  ends arrive the moment Centaur sends them.
+- **Daily, not live.** Theses, snapshots, early warnings and followed moves are read once a day and
+  wait for the holder's hour. Only ends arrive the moment Centaur sends them.
+- **The round-up hour is approximate.** The hourly trigger runs on GitHub Actions, whose schedules
+  can start a few minutes late; a late run still delivers, just after the hour.
 - **History is partial before launch.** The detail read returns a subset of each backer's reasons
   (83 of 128 for the sample thesis), so the backfilled timeline is a lower bound.
 - **Prices are Centaur's marks.** The price panel reads the mark on traders' open positions; an asset
@@ -496,7 +527,7 @@ sequenceDiagram
 | State | Zustand in the browser |
 | Data | Centaur API v2 (REST and webhooks) |
 | Storage | Postgres (Neon serverless driver) |
-| Jobs | Vercel Cron, once a day |
+| Jobs | Vercel Cron once a day (the read); GitHub Actions every hour (round-ups) |
 | Delivery | Telegram Bot API |
 | Tests | Vitest (unit, route, contract), Playwright on Firefox (browser walks), Python `unittest` (day-one checks) |
 | Hosting | Vercel |
@@ -535,7 +566,7 @@ npm run dev                    # http://localhost:3000: the landing at /, the ap
 
 | Command | What it runs |
 |---|---|
-| `npm test` | 110 unit and route tests (the 9 contract tests skip without a key) |
+| `npm test` | 127 unit and route tests (the 9 contract tests skip without a key) |
 | `npm run test:contract` | 9 checks against the live Centaur API (needs `CENTAUR_API_KEY`) |
 | `npm run typecheck` | strict TypeScript over the whole app |
 | `npm run build` | the production build |
@@ -555,6 +586,7 @@ npm run dev                    # http://localhost:3000: the landing at /, the ap
 | `CENTAUR_WEBHOOK_SECRET` | the webhook | `CENTAUR_WEBHOOK_SECRET_PREVIOUS` is also accepted during a rotation |
 | `CRON_SECRET` | the daily job | sent by Vercel Cron as a bearer |
 | `TELEGRAM_BOT_TOKEN` | the bot | |
+| `CRON_SECRET` (GitHub Actions secret) | `.github/workflows/hourly.yml` | the same value, so the hourly schedule can call `/api/cron/hourly` |
 | `TELEGRAM_WEBHOOK_SECRET` | the bot's webhook | Telegram sends it as a header |
 | `NIHILITY_SITE_URL` | links in messages and share cards | `https://nihility-app.vercel.app` in production |
 | `BREVO_API_KEY`, `EMAIL_FROM` | the planned email channel | unset: the Email panel stays hidden and nothing is sent |
@@ -579,13 +611,13 @@ signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/verc
 
 | Suite | File | Tests |
 |---|---|---|
-| Rules: split, time frames, escaping, scoreboard, tickers, fund aliases, warnings | `web/tests/rules.test.ts` | 23 |
-| Routes: import, notes, settings, follows, search, explore, webhook, cron | `web/tests/routes.test.ts` | 34 |
-| Daily job: early warnings, followed moves, reminders, digest, both channels, janitor | `web/tests/alerts.test.ts` | 15 |
+| Rules: split, time frames, escaping, scoreboard, tickers, fund aliases, warnings, round-up composition | `web/tests/rules.test.ts` | 29 |
+| Routes: import, notes, settings (hour, time zone, mode), follows, search, explore, webhook, cron | `web/tests/routes.test.ts` | 41 |
+| Daily read and round-ups: early warnings, followed moves, reminders, quiet days, modes, both channels, janitor | `web/tests/alerts.test.ts` | 19 |
 | The planned email channel: payload, conversion, confirm, unsubscribe | `web/tests/email.test.ts` | 31 |
 | Webhook signatures against Centaur's published vectors | `web/tests/signature.test.ts` | 5 |
 | Price formatting | `web/tests/price.test.ts` | 2 |
-| **Unit and route total** | | **110** |
+| **Unit and route total** | | **127** |
 | Contract tests against the live Centaur API | `web/tests/contract/centaur.contract.test.ts` | 9 |
 | Day-one data checks | `experiments/test_day_one.py` | 4 |
 | Browser walks on Firefox, run against production | `web/scripts/e2e_firefox.py`, `web/scripts/e2e_v2.py` | 13 + 13 steps |
