@@ -3,9 +3,18 @@ import "server-only"
 import { assetsByIds, thesisDetail, traderEvents } from "./centaur/client"
 import { db } from "./db"
 import { endLabel, formatDay, horizonLabel, shouldAlert, statusChange, weakening } from "./rules"
-import { botToken, esc, reasonLink, sendMessage } from "./telegram"
+import { deliver } from "./deliver"
+import { emailReady } from "./email"
+import { botToken, esc, reasonLink } from "./telegram"
 
 type Row = Record<string, unknown>
+
+/** True when at least one channel can send; jobs skip their reads otherwise. */
+const anyChannel = () => Boolean(botToken()) || emailReady()
+
+export function subjectFor(e: ReasonEvent): string {
+  return e.kind === "reopened" ? `Reads live again: ${e.title}` : `${endLabel(e.endReason)}: ${e.title}`
+}
 
 export interface ReasonEvent {
   id: string
@@ -58,10 +67,12 @@ export function messageFor(e: ReasonEvent, adoptedHorizon: string | null): strin
 /** Send the event to every linked chat whose owner adopted the reason. One row per (event, profile). */
 export async function notifyAdopters(e: ReasonEvent, prevState: "live" | "ended" = e.kind === "ended" ? "live" : "ended"): Promise<{ sent: number; failed: number; skipped: number }> {
   const sql = db()
-  const rows = await sql`SELECT a.profile_id, a.horizon, c.chat_id FROM adoptions a
-    JOIN telegram_chats c ON c.profile_id = a.profile_id
+  const rows = await sql`SELECT a.profile_id, a.horizon, c.chat_id, em.email, em.unsub_token FROM adoptions a
+    LEFT JOIN telegram_chats c ON c.profile_id = a.profile_id
+    LEFT JOIN email_subs em ON em.profile_id = a.profile_id AND em.confirmed_at IS NOT NULL
     LEFT JOIN notifications n ON n.event_id = ${e.id} AND n.profile_id = a.profile_id
-    WHERE a.thesis_id = ${e.thesisId} AND a.last_state = ${prevState} AND n.event_id IS NULL`
+    WHERE a.thesis_id = ${e.thesisId} AND a.last_state = ${prevState} AND n.event_id IS NULL
+      AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)`
   let sent = 0
   let failed = 0
   let skipped = 0
@@ -70,19 +81,10 @@ export async function notifyAdopters(e: ReasonEvent, prevState: "live" | "ended"
       skipped += 1
       continue
     }
-    if (!botToken()) {
-      await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${e.id}, ${r.profile_id as string}, false, 'bot token not set') ON CONFLICT DO NOTHING`
-      failed += 1
-      continue
-    }
-    try {
-      await sendMessage(String(r.chat_id), messageFor(e, r.horizon as string | null))
-      await sql`INSERT INTO notifications (event_id, profile_id, ok) VALUES (${e.id}, ${r.profile_id as string}, true) ON CONFLICT DO NOTHING`
-      sent += 1
-    } catch (err) {
-      await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${e.id}, ${r.profile_id as string}, false, ${(err as Error).message.slice(0, 300)}) ON CONFLICT DO NOTHING`
-      failed += 1
-    }
+    const d = await deliver(r, { subject: subjectFor(e), html: messageFor(e, r.horizon as string | null) })
+    await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${e.id}, ${r.profile_id as string}, ${d.ok}, ${d.errors.join("; ").slice(0, 300) || null}) ON CONFLICT DO NOTHING`
+    if (d.ok) sent += 1
+    else failed += 1
   }
   return { sent, failed, skipped }
 }
@@ -146,26 +148,24 @@ export async function dailyCheck(limit = 300) {
 
 /** Sends once per profile per reason per day, to adopters who left early warnings on. */
 async function sendEarlyWarning(w: { thesisId: number; title: string; side: string; before: number; now: number; day: string }) {
-  if (!botToken()) return 0
+  if (!anyChannel()) return 0
   const sql = db()
   const eventId = `warn:${w.thesisId}:${w.day}`
-  const rows = await sql`SELECT a.profile_id, c.chat_id FROM adoptions a
-    JOIN telegram_chats c ON c.profile_id = a.profile_id
+  const rows = await sql`SELECT a.profile_id, c.chat_id, em.email, em.unsub_token FROM adoptions a
+    LEFT JOIN telegram_chats c ON c.profile_id = a.profile_id
+    LEFT JOIN email_subs em ON em.profile_id = a.profile_id AND em.confirmed_at IS NOT NULL
     LEFT JOIN settings st ON st.profile_id = a.profile_id
     LEFT JOIN notifications n ON n.event_id = ${eventId} AND n.profile_id = a.profile_id
-    WHERE a.thesis_id = ${w.thesisId} AND a.last_state = 'live' AND coalesce(st.early_warnings, true) AND n.event_id IS NULL`
+    WHERE a.thesis_id = ${w.thesisId} AND a.last_state = 'live' AND coalesce(st.early_warnings, true) AND n.event_id IS NULL
+      AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)`
   let sent = 0
   for (const r of rows as Row[]) {
-    try {
-      await sendMessage(
-        String(r.chat_id),
-        `<b>Early warning</b>\n\n<a href="${reasonLink(w.thesisId)}">${esc(w.title)}</a>\n\nTraders holding ${esc(w.side)} on this reason went from ${w.before} to ${w.now} since the last read. The reason is still live; Centaur has not ended it.`
-      )
-      await sql`INSERT INTO notifications (event_id, profile_id, ok) VALUES (${eventId}, ${r.profile_id as string}, true) ON CONFLICT DO NOTHING`
-      sent += 1
-    } catch (err) {
-      await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${eventId}, ${r.profile_id as string}, false, ${String((err as Error).message).slice(0, 300)}) ON CONFLICT DO NOTHING`
-    }
+    const d = await deliver(r, {
+      subject: `Early warning: ${w.title}`,
+      html: `<b>Early warning</b>\n\n<a href="${reasonLink(w.thesisId)}">${esc(w.title)}</a>\n\nTraders holding ${esc(w.side)} on this reason went from ${w.before} to ${w.now} since the last read. The reason is still live; Centaur has not ended it.`,
+    })
+    await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${eventId}, ${r.profile_id as string}, ${d.ok}, ${d.errors.join("; ").slice(0, 300) || null}) ON CONFLICT DO NOTHING`
+    if (d.ok) sent += 1
   }
   return sent
 }
@@ -174,7 +174,7 @@ const MOVE: Record<string, string> = { open: "opened", add: "added to", reduce: 
 
 /** Opens, adds, trims and closes by followed traders since the last run, one message per chat. */
 export async function sendFollowedMoves() {
-  if (!botToken()) return { moves: 0, moveMessages: 0 }
+  if (!anyChannel()) return { moves: 0, moveMessages: 0 }
   const sql = db()
   const traders = (await sql`SELECT DISTINCT f.trader_id, f.trader_name, tc.seen_until FROM follows f LEFT JOIN trader_cursor tc ON tc.trader_id = f.trader_id`) as Row[]
   if (!traders.length) return { moves: 0, moveMessages: 0 }
@@ -194,9 +194,12 @@ export async function sendFollowedMoves() {
   const all = [...byTrader.values()].flatMap((v) => v.events)
   if (!all.length) return { moves: 0, moveMessages: 0 }
   const names = new Map((await assetsByIds(all.map((e) => e.assetId))).map((a) => [a.id, a.symbol]))
-  const chats = (await sql`SELECT f.profile_id, c.chat_id, array_agg(f.trader_id) AS ids FROM follows f
-    JOIN telegram_chats c ON c.profile_id = f.profile_id LEFT JOIN settings st ON st.profile_id = f.profile_id
-    WHERE coalesce(st.follow_moves, true) GROUP BY f.profile_id, c.chat_id`) as Row[]
+  const chats = (await sql`SELECT f.profile_id, c.chat_id, em.email, em.unsub_token, array_agg(f.trader_id) AS ids FROM follows f
+    LEFT JOIN telegram_chats c ON c.profile_id = f.profile_id
+    LEFT JOIN email_subs em ON em.profile_id = f.profile_id AND em.confirmed_at IS NOT NULL
+    LEFT JOIN settings st ON st.profile_id = f.profile_id
+    WHERE coalesce(st.follow_moves, true) AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)
+    GROUP BY f.profile_id, c.chat_id, em.email, em.unsub_token`) as Row[]
   let moveMessages = 0
   for (const c of chats) {
     const lines: string[] = []
@@ -207,45 +210,47 @@ export async function sendFollowedMoves() {
       }
     }
     if (!lines.length) continue
-    try {
-      await sendMessage(String(c.chat_id), [`<b>Moves by traders you follow</b>`, ``, ...lines.slice(0, 30)].join("\n"))
-      moveMessages += 1
-    } catch {
-      /* counted by absence */
-    }
+    const d = await deliver(c, { subject: `Moves by traders you follow (${lines.length})`, html: [`<b>Moves by traders you follow</b>`, ``, ...lines.slice(0, 30)].join("\n") })
+    if (d.ok) moveMessages += 1
   }
   return { moves: all.length, moveMessages }
 }
 
 /** A reminder on the day a holder asked to look at their own reason again. */
 export async function sendNoteReminders() {
-  if (!botToken()) return { reminders: 0 }
+  if (!anyChannel()) return { reminders: 0 }
   const sql = db()
   const today = new Date().toISOString().slice(0, 10)
-  const due = (await sql`SELECT n.profile_id, n.asset_id, n.body, h.name, c.chat_id FROM notes n
-    JOIN telegram_chats c ON c.profile_id = n.profile_id
+  const due = (await sql`SELECT n.profile_id, n.asset_id, n.body, h.name, c.chat_id, em.email, em.unsub_token FROM notes n
+    LEFT JOIN telegram_chats c ON c.profile_id = n.profile_id
+    LEFT JOIN email_subs em ON em.profile_id = n.profile_id AND em.confirmed_at IS NOT NULL
     JOIN holdings h ON h.profile_id = n.profile_id AND h.asset_id = n.asset_id
-    WHERE n.review_on <= ${today} AND (n.reminded_on IS NULL OR n.reminded_on < n.review_on)`) as Row[]
+    WHERE n.review_on <= ${today} AND (n.reminded_on IS NULL OR n.reminded_on < n.review_on)
+      AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)`) as Row[]
   let reminders = 0
   for (const n of due) {
-    try {
-      await sendMessage(String(n.chat_id), `<b>Look again: ${esc(String(n.name))}</b>\n\nYou wrote:\n<i>${esc(String(n.body).slice(0, 1500))}</i>\n\nIs it still true? <a href="${process.env.NIHILITY_SITE_URL ?? ""}/dashboard/asset/${n.asset_id}">Open ${esc(String(n.name))}</a>`)
-      await sql`UPDATE notes SET reminded_on = ${today} WHERE profile_id = ${n.profile_id as string} AND asset_id = ${Number(n.asset_id)}`
-      reminders += 1
-    } catch {
-      /* retried tomorrow */
-    }
+    const d = await deliver(n, {
+      subject: `Look again: ${String(n.name)}`,
+      html: `<b>Look again: ${esc(String(n.name))}</b>\n\nYou wrote:\n<i>${esc(String(n.body).slice(0, 1500))}</i>\n\nIs it still true? <a href="${process.env.NIHILITY_SITE_URL ?? ""}/dashboard/asset/${n.asset_id}">Open ${esc(String(n.name))}</a>`,
+    })
+    if (!d.ok) continue // retried tomorrow
+    await sql`UPDATE notes SET reminded_on = ${today} WHERE profile_id = ${n.profile_id as string} AND asset_id = ${Number(n.asset_id)}`
+    reminders += 1
   }
   return { reminders }
 }
 
 /** The digest: one message per linked chat listing its reasons, daily or on Mondays as each holder chose. */
 export async function sendDigests() {
-  if (!botToken()) return { digests: 0, digestFailed: 0 }
+  if (!anyChannel()) return { digests: 0, digestFailed: 0 }
   const sql = db()
   const monday = new Date().getUTCDay() === 1
-  const chats = await sql`SELECT c.profile_id, c.chat_id FROM telegram_chats c LEFT JOIN settings st ON st.profile_id = c.profile_id
-    WHERE EXISTS (SELECT 1 FROM adoptions a WHERE a.profile_id = c.profile_id)
+  const chats = await sql`SELECT p.id AS profile_id, c.chat_id, em.email, em.unsub_token FROM profiles p
+    LEFT JOIN telegram_chats c ON c.profile_id = p.id
+    LEFT JOIN email_subs em ON em.profile_id = p.id AND em.confirmed_at IS NOT NULL
+    LEFT JOIN settings st ON st.profile_id = p.id
+    WHERE (c.chat_id IS NOT NULL OR em.email IS NOT NULL)
+      AND EXISTS (SELECT 1 FROM adoptions a WHERE a.profile_id = p.id)
       AND (coalesce(st.digest, 'daily') = 'daily' OR (st.digest = 'weekly' AND ${monday}))`
   let digests = 0
   let digestFailed = 0
@@ -264,12 +269,9 @@ export async function sendDigests() {
             : "live"
       lines.push(`• <a href="${reasonLink(Number(r.thesis_id))}">${esc(String(r.title))}</a>: ${esc(state)}`)
     }
-    try {
-      await sendMessage(String(c.chat_id), lines.join("\n"))
-      digests += 1
-    } catch {
-      digestFailed += 1
-    }
+    const d = await deliver(c, { subject: `Your reasons ${monday ? "this week" : "today"}`, html: lines.join("\n") })
+    if (d.ok) digests += 1
+    else digestFailed += 1
   }
   return { digests, digestFailed }
 }
