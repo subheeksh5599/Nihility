@@ -120,3 +120,15 @@ CREATE TABLE IF NOT EXISTS trader_cursor (
   trader_id   integer PRIMARY KEY,
   seen_until  timestamptz NOT NULL
 );
+
+-- v3: email alerts. One address per profile; nothing is sent until the link in the confirmation email is opened.
+CREATE TABLE IF NOT EXISTS email_subs (
+  profile_id       text PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  email            text NOT NULL,
+  confirm_hash     text,
+  confirm_sent_at  timestamptz,
+  confirmed_at     timestamptz,
+  unsub_token      text NOT NULL UNIQUE,
+  created_at       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS email_subs_confirm ON email_subs (confirm_hash);
