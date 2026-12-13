@@ -61,7 +61,8 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Fund tickers | Live | VOO, SPY, IVV, QQQM, IWM, GLD, IAU, IBIT and more read as the asset they track, in search and import |
 | Scoreboard controls | Live | sort by least or most often wrong, most played out; floor at 5 ended reasons; find a trader |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
-| Email alerts, broker sync, earnings calendar | Not built | each needs a data source or account Nihility does not have |
+| Email alerts | Planned | built and switched off until a sending account is set up; see [build plan](docs/BUILD.md#later) |
+| Broker sync, earnings calendar | Planned | each needs a data source Nihility does not have |
 | Browser walk in Firefox | Passing | `python3 web/scripts/e2e_firefox.py`: landing links, add a holding, adopt, reload, reason, every page, Telegram offer |
 
 ## The 20-second pitch
