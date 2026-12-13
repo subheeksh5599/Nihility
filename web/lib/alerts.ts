@@ -2,10 +2,10 @@ import "server-only"
 
 import { assetsByIds, thesisDetail, traderEvents } from "./centaur/client"
 import { db } from "./db"
-import { endLabel, formatDay, horizonLabel, shouldAlert, statusChange, weakening } from "./rules"
+import { composeRoundup, endLabel, formatDay, horizonLabel, reasonChange, shouldAlert, statusChange, weakening, type DigestMode, type RoundupInput } from "./rules"
 import { deliver } from "./deliver"
 import { emailReady } from "./email"
-import { botToken, esc, reasonLink } from "./telegram"
+import { botToken, esc, reasonLink, siteUrl } from "./telegram"
 
 type Row = Record<string, unknown>
 
@@ -146,35 +146,35 @@ export async function dailyCheck(limit = 300) {
   return summary
 }
 
-/** Sends once per profile per reason per day, to adopters who left early warnings on. */
+/** Queue one round-up line for a holder; the same key never queues twice. */
+async function queue(profileId: string, key: string, kind: "warning" | "move" | "reminder", line: string) {
+  const r = await db()`INSERT INTO pending (profile_id, key, kind, line) VALUES (${profileId}, ${key}, ${kind}, ${line})
+    ON CONFLICT (profile_id, key) DO NOTHING RETURNING key`
+  return r.length
+}
+
+/** An early warning waits for the holder's hour, once per reason per day, for holders who left them on. */
 async function sendEarlyWarning(w: { thesisId: number; title: string; side: string; before: number; now: number; day: string }) {
-  if (!anyChannel()) return 0
   const sql = db()
-  const eventId = `warn:${w.thesisId}:${w.day}`
-  const rows = await sql`SELECT a.profile_id, c.chat_id, em.email, em.unsub_token FROM adoptions a
-    LEFT JOIN telegram_chats c ON c.profile_id = a.profile_id
-    LEFT JOIN email_subs em ON em.profile_id = a.profile_id AND em.confirmed_at IS NOT NULL
+  const rows = await sql`SELECT a.profile_id FROM adoptions a
     LEFT JOIN settings st ON st.profile_id = a.profile_id
-    LEFT JOIN notifications n ON n.event_id = ${eventId} AND n.profile_id = a.profile_id
-    WHERE a.thesis_id = ${w.thesisId} AND a.last_state = 'live' AND coalesce(st.early_warnings, true) AND n.event_id IS NULL
-      AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)`
-  let sent = 0
+    WHERE a.thesis_id = ${w.thesisId} AND a.last_state = 'live' AND coalesce(st.early_warnings, true)`
+  let queued = 0
   for (const r of rows as Row[]) {
-    const d = await deliver(r, {
-      subject: `Early warning: ${w.title}`,
-      html: `<b>Early warning</b>\n\n<a href="${reasonLink(w.thesisId)}">${esc(w.title)}</a>\n\nTraders holding ${esc(w.side)} on this reason went from ${w.before} to ${w.now} since the last read. The reason is still live; Centaur has not ended it.`,
-    })
-    await sql`INSERT INTO notifications (event_id, profile_id, ok, error) VALUES (${eventId}, ${r.profile_id as string}, ${d.ok}, ${d.errors.join("; ").slice(0, 300) || null}) ON CONFLICT DO NOTHING`
-    if (d.ok) sent += 1
+    queued += await queue(
+      String(r.profile_id),
+      `warn:${w.thesisId}:${w.day}`,
+      "warning",
+      `• <a href="${reasonLink(w.thesisId)}">${esc(w.title)}</a>: traders holding ${esc(w.side)} went from ${w.before} to ${w.now} in a day. Still live; Centaur has not ended it.`
+    )
   }
-  return sent
+  return queued
 }
 
 const MOVE: Record<string, string> = { open: "opened", add: "added to", reduce: "trimmed", close: "closed" }
 
-/** Opens, adds, trims and closes by followed traders since the last run, one message per chat. */
+/** Opens, adds, trims and closes by followed traders since the last read, queued for each follower's round-up. */
 export async function sendFollowedMoves() {
-  if (!anyChannel()) return { moves: 0, moveMessages: 0 }
   const sql = db()
   const traders = (await sql`SELECT DISTINCT f.trader_id, f.trader_name, tc.seen_until FROM follows f LEFT JOIN trader_cursor tc ON tc.trader_id = f.trader_id`) as Row[]
   if (!traders.length) return { moves: 0, moveMessages: 0 }
@@ -194,84 +194,133 @@ export async function sendFollowedMoves() {
   const all = [...byTrader.values()].flatMap((v) => v.events)
   if (!all.length) return { moves: 0, moveMessages: 0 }
   const names = new Map((await assetsByIds(all.map((e) => e.assetId))).map((a) => [a.id, a.symbol]))
-  const chats = (await sql`SELECT f.profile_id, c.chat_id, em.email, em.unsub_token, array_agg(f.trader_id) AS ids FROM follows f
-    LEFT JOIN telegram_chats c ON c.profile_id = f.profile_id
-    LEFT JOIN email_subs em ON em.profile_id = f.profile_id AND em.confirmed_at IS NOT NULL
+  const followers = (await sql`SELECT f.profile_id, array_agg(f.trader_id) AS ids FROM follows f
     LEFT JOIN settings st ON st.profile_id = f.profile_id
-    WHERE coalesce(st.follow_moves, true) AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)
-    GROUP BY f.profile_id, c.chat_id, em.email, em.unsub_token`) as Row[]
+    WHERE coalesce(st.follow_moves, true) GROUP BY f.profile_id`) as Row[]
   let moveMessages = 0
-  for (const c of chats) {
-    const lines: string[] = []
-    for (const id of c.ids as number[]) {
+  for (const f of followers) {
+    for (const id of f.ids as number[]) {
       const t = byTrader.get(Number(id))
       for (const e of t?.events ?? []) {
-        lines.push(`• ${esc(t!.name)} ${MOVE[e.type]} a ${e.direction ?? ""} on ${esc(names.get(e.assetId) ?? `asset ${e.assetId}`)}${e.price != null ? ` at ${e.price}` : ""}, ${formatDay(e.timeOfEvent)}`)
+        moveMessages += await queue(
+          String(f.profile_id),
+          `move:${e.id}`,
+          "move",
+          `• ${esc(t!.name)} ${MOVE[e.type]} a ${e.direction ?? ""} on ${esc(names.get(e.assetId) ?? `asset ${e.assetId}`)}${e.price != null ? ` at ${e.price}` : ""}, ${formatDay(e.timeOfEvent)}`
+        )
       }
     }
-    if (!lines.length) continue
-    const d = await deliver(c, { subject: `Moves by traders you follow (${lines.length})`, html: [`<b>Moves by traders you follow</b>`, ``, ...lines.slice(0, 30)].join("\n") })
-    if (d.ok) moveMessages += 1
   }
   return { moves: all.length, moveMessages }
 }
 
-/** A reminder on the day a holder asked to look at their own reason again. */
+/** A holder's own note comes back in the round-up on the day they asked for. */
 export async function sendNoteReminders() {
-  if (!anyChannel()) return { reminders: 0 }
   const sql = db()
   const today = new Date().toISOString().slice(0, 10)
-  const due = (await sql`SELECT n.profile_id, n.asset_id, n.body, h.name, c.chat_id, em.email, em.unsub_token FROM notes n
-    LEFT JOIN telegram_chats c ON c.profile_id = n.profile_id
-    LEFT JOIN email_subs em ON em.profile_id = n.profile_id AND em.confirmed_at IS NOT NULL
+  const due = (await sql`SELECT n.profile_id, n.asset_id, n.body, n.review_on::text AS review_on, h.name FROM notes n
     JOIN holdings h ON h.profile_id = n.profile_id AND h.asset_id = n.asset_id
-    WHERE n.review_on <= ${today} AND (n.reminded_on IS NULL OR n.reminded_on < n.review_on)
-      AND (c.chat_id IS NOT NULL OR em.email IS NOT NULL)`) as Row[]
+    WHERE n.review_on <= ${today} AND (n.reminded_on IS NULL OR n.reminded_on < n.review_on)`) as Row[]
   let reminders = 0
   for (const n of due) {
-    const d = await deliver(n, {
-      subject: `Look again: ${String(n.name)}`,
-      html: `<b>Look again: ${esc(String(n.name))}</b>\n\nYou wrote:\n<i>${esc(String(n.body).slice(0, 1500))}</i>\n\nIs it still true? <a href="${process.env.NIHILITY_SITE_URL ?? ""}/dashboard/asset/${n.asset_id}">Open ${esc(String(n.name))}</a>`,
-    })
-    if (!d.ok) continue // retried tomorrow
+    reminders += await queue(
+      String(n.profile_id),
+      `note:${n.asset_id}:${n.review_on}`,
+      "reminder",
+      `• <b>${esc(String(n.name))}</b>, in your words: <i>${esc(String(n.body).slice(0, 600))}</i> Still true? <a href="${siteUrl()}/dashboard/asset/${n.asset_id}">Open ${esc(String(n.name))}</a>`
+    )
     await sql`UPDATE notes SET reminded_on = ${today} WHERE profile_id = ${n.profile_id as string} AND asset_id = ${Number(n.asset_id)}`
-    reminders += 1
   }
   return { reminders }
 }
 
-/** The digest: one message per linked chat listing its reasons, daily or on Mondays as each holder chose. */
-export async function sendDigests() {
-  if (!anyChannel()) return { digests: 0, digestFailed: 0 }
+/**
+ * The hourly sender. For every holder whose own hour has come today and who has not had a round-up
+ * today, build one message from what is new and send it; send nothing when nothing is new.
+ * Late runs still deliver: the test is "hour reached and not yet sent today", not "this exact hour".
+ */
+export async function sendRoundups() {
+  if (!anyChannel()) return { roundups: 0, quiet: 0, roundupFailed: 0 }
   const sql = db()
-  const monday = new Date().getUTCDay() === 1
-  const chats = await sql`SELECT p.id AS profile_id, c.chat_id, em.email, em.unsub_token FROM profiles p
+  const due = (await sql`SELECT p.id AS profile_id, c.chat_id, em.email, em.unsub_token,
+      coalesce(st.digest, 'changes') AS digest, coalesce(st.digest_hour, 9) AS hour, coalesce(st.tz, 'UTC') AS tz,
+      (now() AT TIME ZONE coalesce(st.tz, 'UTC'))::date::text AS local_day,
+      extract(isodow FROM now() AT TIME ZONE coalesce(st.tz, 'UTC'))::int AS local_dow
+    FROM profiles p
     LEFT JOIN telegram_chats c ON c.profile_id = p.id
     LEFT JOIN email_subs em ON em.profile_id = p.id AND em.confirmed_at IS NOT NULL
     LEFT JOIN settings st ON st.profile_id = p.id
     WHERE (c.chat_id IS NOT NULL OR em.email IS NOT NULL)
-      AND EXISTS (SELECT 1 FROM adoptions a WHERE a.profile_id = p.id)
-      AND (coalesce(st.digest, 'daily') = 'daily' OR (st.digest = 'weekly' AND ${monday}))`
-  let digests = 0
-  let digestFailed = 0
-  for (const c of chats as Row[]) {
-    const rows = await sql`SELECT a.thesis_id, a.title, a.last_state, a.last_reason, a.last_end_at,
-        (SELECT backer_count FROM snapshots s WHERE s.thesis_id = a.thesis_id ORDER BY day DESC LIMIT 1) AS today,
-        (SELECT backer_count FROM snapshots s WHERE s.thesis_id = a.thesis_id ORDER BY day DESC OFFSET 1 LIMIT 1) AS before
-      FROM adoptions a WHERE a.profile_id = ${c.profile_id as string} ORDER BY a.adopted_at`
-    const lines = [`<b>Your reasons today</b>`, ``]
-    for (const r of rows as Row[]) {
-      const state =
-        r.last_state === "ended"
-          ? `${endLabel(r.last_reason as string)} as of ${formatDay(r.last_end_at as string)}`
-          : r.today != null
-            ? `live, ${r.today} backers${r.before != null && r.before !== r.today ? ` (${Number(r.today) - Number(r.before) > 0 ? "+" : ""}${Number(r.today) - Number(r.before)} since yesterday)` : ""}`
-            : "live"
-      lines.push(`• <a href="${reasonLink(Number(r.thesis_id))}">${esc(String(r.title))}</a>: ${esc(state)}`)
+      AND extract(hour FROM now() AT TIME ZONE coalesce(st.tz, 'UTC')) >= coalesce(st.digest_hour, 9)
+      AND (st.last_roundup_on IS NULL OR st.last_roundup_on < (now() AT TIME ZONE coalesce(st.tz, 'UTC'))::date)`) as Row[]
+  let roundups = 0
+  let quiet = 0
+  let roundupFailed = 0
+  for (const p of due) {
+    const id = String(p.profile_id)
+    const mode = String(p.digest) as DigestMode
+    const [reasons, pend] = await Promise.all([
+      sql`SELECT a.thesis_id, a.title, a.side, a.last_state, a.last_reason, a.last_end_at, a.seen_state, a.seen_backers, a.seen_holding,
+          (SELECT backer_count FROM snapshots s WHERE s.thesis_id = a.thesis_id ORDER BY day DESC LIMIT 1) AS backers,
+          (SELECT holders_on_side FROM snapshots s WHERE s.thesis_id = a.thesis_id ORDER BY day DESC LIMIT 1) AS holding
+        FROM adoptions a WHERE a.profile_id = ${id} ORDER BY a.adopted_at`,
+      sql`SELECT key, kind, line FROM pending WHERE profile_id = ${id} AND sent_at IS NULL ORDER BY created_at`,
+    ])
+    const num = (v: unknown) => (v == null ? null : Number(v))
+    const changes: RoundupInput["changes"] = []
+    for (const r of reasons as Row[]) {
+      const change = reasonChange(
+        { state: (r.seen_state as string) ?? null, backers: num(r.seen_backers), holding: num(r.seen_holding) },
+        { state: String(r.last_state), backers: num(r.backers), holding: num(r.holding) },
+        String(r.side)
+      )
+      if (change) changes.push({ title: String(r.title), url: reasonLink(Number(r.thesis_id)), change })
     }
-    const d = await deliver(c, { subject: `Your reasons ${monday ? "this week" : "today"}`, html: lines.join("\n") })
-    if (d.ok) digests += 1
-    else digestFailed += 1
+    const summary = (reasons as Row[]).map((r) => ({
+      title: String(r.title),
+      url: reasonLink(Number(r.thesis_id)),
+      state: r.last_state === "ended" ? `${endLabel(r.last_reason as string)} as of ${formatDay(r.last_end_at as string)}` : `live, ${r.backers ?? "?"} backers${r.holding != null ? `, ${r.holding} still holding ${r.side}` : ""}`,
+    }))
+    const lines = (kind: string) => (pend as Row[]).filter((x) => x.kind === kind).map((x) => String(x.line))
+    const msg = composeRoundup({
+      mode,
+      isWeeklyDay: Number(p.local_dow) === 1,
+      hour: Number(p.hour),
+      settingsUrl: `${siteUrl()}/dashboard/alerts`,
+      changes,
+      summary,
+      warnings: lines("warning"),
+      moves: lines("move"),
+      reminders: lines("reminder"),
+    })
+    // the baseline moves forward only for reasons the holder was told about (or first seen), so slow drift adds up
+    const markSeen = async (onlyChanged: boolean) => {
+      for (const r of reasons as Row[]) {
+        const told = changes.some((c) => c.url === reasonLink(Number(r.thesis_id)))
+        if (onlyChanged && !told && r.seen_state != null && r.seen_state === r.last_state) continue
+        await sql`UPDATE adoptions SET seen_state = ${String(r.last_state)}, seen_backers = ${num(r.backers)}, seen_holding = ${num(r.holding)}
+          WHERE profile_id = ${id} AND thesis_id = ${Number(r.thesis_id)}`
+      }
+    }
+    if (!msg) {
+      // nothing new: stay silent, and wait for tomorrow's hour rather than firing later today
+      quiet += 1
+      await markSeen(true)
+      await sql`INSERT INTO settings (profile_id, last_roundup_on) VALUES (${id}, ${String(p.local_day)})
+        ON CONFLICT (profile_id) DO UPDATE SET last_roundup_on = EXCLUDED.last_roundup_on`
+      continue
+    }
+    const d = await deliver(p, msg)
+    if (!d.ok) {
+      roundupFailed += 1
+      continue
+    }
+    roundups += 1
+    await markSeen(mode !== "weekly")
+    await sql`UPDATE pending SET sent_at = now() WHERE profile_id = ${id} AND sent_at IS NULL AND key = ANY(${(pend as Row[]).map((x) => String(x.key))})`
+    await sql`INSERT INTO settings (profile_id, last_roundup_on) VALUES (${id}, ${String(p.local_day)})
+      ON CONFLICT (profile_id) DO UPDATE SET last_roundup_on = EXCLUDED.last_roundup_on`
   }
-  return { digests, digestFailed }
+  await sql`DELETE FROM pending WHERE sent_at < now() - interval '30 days'`
+  return { roundups, quiet, roundupFailed }
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { dailyCheck, sendDigests, sendFollowedMoves, sendNoteReminders } from "@/lib/alerts"
+import { dailyCheck, sendFollowedMoves, sendNoteReminders } from "@/lib/alerts"
 import { db } from "@/lib/db"
 import { fail } from "@/lib/http"
 import { pruneEmptyProfiles } from "@/lib/store"
@@ -15,9 +15,8 @@ export async function GET(req: Request) {
   const check = await dailyCheck()
   const moves = await sendFollowedMoves().catch(() => ({ moves: -1, moveMessages: 0 }))
   const reminders = await sendNoteReminders().catch(() => ({ reminders: -1 }))
-  const digest = await sendDigests()
   const pruned = await pruneEmptyProfiles().catch(() => -1)
-  const summary = { ...check, ...moves, ...reminders, ...digest, prunedEmptyProfiles: pruned }
+  const summary = { ...check, ...moves, ...reminders, prunedEmptyProfiles: pruned }
   await db()`INSERT INTO runs (job, summary) VALUES ('daily', ${JSON.stringify(summary)}::jsonb)`
   return NextResponse.json(summary)
 }
