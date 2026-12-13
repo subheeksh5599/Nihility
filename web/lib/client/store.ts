@@ -31,6 +31,8 @@ export async function api<T>(path: string, init: RequestInit & { key?: string | 
     const e = body as ApiError | null
     throw new ApiFail(res.status, e?.code ?? "HTTP", e?.error ?? `The server answered ${res.status}`)
   }
+  // a body cut off mid-read (a reload or a dropped connection) is a failure, never an empty answer
+  if (body === null) throw new ApiFail(res.status, "CUT_OFF", "The answer was cut off. Try again.")
   return body as T
 }
 
