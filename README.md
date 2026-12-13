@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-live-2ecc71)
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/tests-127%20unit%20%2B%209%20contract%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/tests-131%20unit%20%2B%209%20contract%20passing-2ecc71)
 ![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -450,6 +450,10 @@ sequenceDiagram
 - **Trap: a Postgres `date` read through JavaScript.** A review date of 15 Jan came back as 14 Jan:
   the driver turns `date` into a `Date` at local midnight, and the server runs in UTC while the
   owner sits at UTC+5:30. The column is read as `::text` now.
+- **Trap: a cut-off answer read as data.** Reloading a page mid-request left a response whose body
+  never finished; the helper turned the failed parse into `null` and a holding card crashed reading
+  it. A cut-off body is now an error, retried on the next read. Pinned by
+  `treats a body cut off mid-read as a failure, not as empty data`.
 - **Trap: clicks before the key exists.** On a first visit the key request is in flight for a
   moment; an import clicked in that window went out without a key and failed. Every action now
   awaits the key, and the browser walk starts with exactly that click.
@@ -566,7 +570,7 @@ npm run dev                    # http://localhost:3000: the landing at /, the ap
 
 | Command | What it runs |
 |---|---|
-| `npm test` | 127 unit and route tests (the 9 contract tests skip without a key) |
+| `npm test` | 131 unit and route tests (the 9 contract tests skip without a key) |
 | `npm run test:contract` | 9 checks against the live Centaur API (needs `CENTAUR_API_KEY`) |
 | `npm run typecheck` | strict TypeScript over the whole app |
 | `npm run build` | the production build |
@@ -617,7 +621,8 @@ signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/verc
 | The planned email channel: payload, conversion, confirm, unsubscribe | `web/tests/email.test.ts` | 31 |
 | Webhook signatures against Centaur's published vectors | `web/tests/signature.test.ts` | 5 |
 | Price formatting | `web/tests/price.test.ts` | 2 |
-| **Unit and route total** | | **127** |
+| The browser's API helper: errors, cut-off bodies, offline | `web/tests/client-api.test.ts` | 4 |
+| **Unit and route total** | | **131** |
 | Contract tests against the live Centaur API | `web/tests/contract/centaur.contract.test.ts` | 9 |
 | Day-one data checks | `experiments/test_day_one.py` | 4 |
 | Browser walks on Firefox, run against production | `web/scripts/e2e_firefox.py`, `web/scripts/e2e_v2.py` | 13 + 13 steps |
