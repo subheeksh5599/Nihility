@@ -155,7 +155,7 @@ function EmailPanel() {
   )
   return (
     <Panel title="Email">
-      {configured === false && <p className="text-sm text-muted-foreground">Email alerts are not switched on on this server yet. Telegram works today.</p>}
+      {configured === false && <p className="text-sm text-muted-foreground">Email alerts are not on yet. Telegram works today.</p>}
       {!email || editing ? (
         <>
           <p className="text-sm text-muted-foreground">The same alerts as Telegram, by email. We send one link first; nothing else arrives until you open it.</p>
