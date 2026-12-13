@@ -234,9 +234,9 @@ function SettingsPanel() {
     }
   }
   const MODES = [
-    { v: "changes", label: "When something changed", hint: "nothing is sent on a quiet day" },
-    { v: "weekly", label: "Mondays", hint: "a summary every Monday, plus warnings on the day" },
-    { v: "off", label: "Off", hint: "only ends, and the extras you switch on below" },
+    { v: "changes", label: "When something changed", hint: "Nothing is sent on a quiet day." },
+    { v: "weekly", label: "Mondays", hint: "A summary every Monday, plus warnings on the day they happen." },
+    { v: "off", label: "Off", hint: "Only ends, and the extras you switch on below." },
   ] as const
   const mode = MODES.find((m) => m.v === settings.digest) ?? MODES[0]
   return (
