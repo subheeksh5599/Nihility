@@ -251,7 +251,7 @@ function SettingsPanel() {
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-sm">Early warning</span>
-          <span className="text-xs text-muted-foreground">When a quarter or more of the traders still on a reason's side close or flip in a day, before the reason ends</span>
+          <span className="text-xs text-muted-foreground">When a quarter or more of the traders still on a reason’s side close or flip in a day, before the reason ends</span>
         </span>
         <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warning" />
       </label>
@@ -274,7 +274,7 @@ function FollowsPanel() {
   return (
     <Panel title={`Traders you follow (${follows.length})`}>
       {follows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Follow a trader from a reason's backer list or the scoreboard.</p>
+        <p className="text-sm text-muted-foreground">Follow a trader from a reason’s backer list or the scoreboard.</p>
       ) : (
         <ul className="flex flex-col divide-y">
           {follows.map((f) => (
@@ -429,7 +429,7 @@ export default function AlertsPage() {
         <div className="flex min-w-0 flex-col gap-6">
           <Panel title="How it decides">
             <ul className="flex list-disc flex-col gap-2 ps-4 text-sm text-muted-foreground">
-              <li>The end is Centaur's published verdict, never a guess of ours.</li>
+              <li>The end is Centaur’s published verdict, never a guess of ours.</li>
               <li>A short-term reason ending does not message someone whose own reason is long term.</li>
               <li>Each event is sent once; a repeat delivery is ignored.</li>
             </ul>

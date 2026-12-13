@@ -91,7 +91,7 @@ function Snapshots({ id }: { id: string }) {
           </TableBody>
         </Table>
       </div>
-      <span className="text-xs text-muted-foreground">Recorded once a day by Nihility's own read, for reasons someone follows.</span>
+      <span className="text-xs text-muted-foreground">Recorded once a day by Nihility’s own read, for reasons someone follows.</span>
     </Panel>
   )
 }
