@@ -11,6 +11,11 @@ vi.stubGlobal(
   "fetch",
   vi.fn(async (url: string, init: RequestInit) => {
     calls.push({ url, init })
+    // like the real API: an empty headers object is refused, as production showed
+    const sent = JSON.parse(String(init.body ?? "{}")) as { headers?: object }
+    if (String(url).includes("brevo") && sent.headers && !Object.keys(sent.headers).length) {
+      return new Response(JSON.stringify({ code: "invalid_parameter", message: "headers is blank" }), { status: 400, headers: { "content-type": "application/json" } })
+    }
     return new Response(JSON.stringify(brevo.body), { status: brevo.status, headers: { "content-type": "application/json" } })
   })
 )
@@ -127,9 +132,9 @@ describe("sendEmail (Brevo)", () => {
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     })
   })
-  it("sends no unsubscribe headers on the confirmation email", async () => {
+  it("leaves the headers field out of the confirmation email, since Brevo refuses an empty one", async () => {
     await email.sendEmail({ to: "a@b.co", subject: "S", html: "x", text: "x" })
-    expect(brevoBody().headers).toEqual({})
+    expect("headers" in brevoBody()).toBe(false)
   })
   it("raises Brevo's message on a refusal", async () => {
     brevo = { status: 401, body: { code: "unauthorized", message: "Key not found" } }

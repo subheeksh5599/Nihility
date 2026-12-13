@@ -80,7 +80,8 @@ export async function sendEmail(m: { to: string; subject: string; html: string; 
       subject: m.subject,
       htmlContent: wrap(m.html, m.unsubToken ?? null),
       textContent: `${m.text}\n\n--\nAlert settings: ${siteUrl()}/dashboard/alerts${m.unsubToken ? `\nStop these emails: ${unsubscribeUrl(m.unsubToken)}` : ""}`,
-      headers,
+      // Brevo refuses an empty headers object ("headers is blank"), so send it only when it has entries
+      ...(Object.keys(headers).length ? { headers } : {}),
     }),
     cache: "no-store",
   })
