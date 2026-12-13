@@ -66,6 +66,10 @@ with sync_playwright() as p:
     pg.goto(B + "/dashboard/alerts", wait_until="load")
     expect(pg.get_by_role("button", name="Connect Telegram")).to_be_visible(timeout=30000)
     step("Telegram connect is offered")
+    key = pg.evaluate("localStorage.getItem('nihility-key')")
+    r = pg.request.delete(B + "/api/me/export", headers={"x-nihility-key": key})
+    assert r.ok, r.status
+    step("cleaned up: the test profile is deleted")
     br.close()
 
 print("\n".join(errors) or "no page errors")

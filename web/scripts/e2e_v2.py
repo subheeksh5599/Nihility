@@ -146,6 +146,8 @@ with sync_playwright() as p:
     pg.goto(B + "/dashboard", wait_until="load")
     expect(pg.get_by_text("Datacenter capex keeps rising")).to_have_count(0, timeout=T)
     ok("delete everything wipes the list and issues a new key")
+    # leave nothing behind: the fresh profile made after the delete goes too
+    assert pg.request.delete(B + "/api/me/export", headers={"x-nihility-key": new_key}).ok
     br.close()
 
 print(f"\n{len(passed)} passed")

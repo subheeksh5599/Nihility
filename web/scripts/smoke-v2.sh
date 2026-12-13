@@ -19,3 +19,4 @@ curl -s "$B/api/explore?state=moving" | j "print('moving', len(d), [(r['symbol']
 curl -s $B/api/me/export -H "$H" | j "print('export keys', sorted(d.keys()))"
 curl -s -XDELETE $B/api/me/export -H "$H" | j "print('delete', d)"
 curl -s $B/api/me -H "$H" | j "print('after delete, same key reads empty:', d['holdings'], d['notes'], d['adoptions'])"
+curl -s -XDELETE $B/api/me/export -H "$H" -o /dev/null -w "cleanup: %{http_code}\n"
