@@ -7,6 +7,7 @@
 [![Live](https://img.shields.io/badge/live-nihility--app.vercel.app-14151a)](https://nihility-app.vercel.app)
 ![Status](https://img.shields.io/badge/status-live-2ecc71)
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
+![Email](https://img.shields.io/badge/email-alerts%20live-2ecc71)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
 ![Unit tests](https://img.shields.io/badge/tests-131%20unit%20%2B%209%20contract%20passing-2ecc71)
 ![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
@@ -46,6 +47,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Surface | Status | The evidence |
 |---|---|---|
 | Landing | Live | [nihility-app.vercel.app](https://nihility-app.vercel.app) |
+| Demo video | Live | [2:30 on YouTube](https://youtu.be/s7Vz1dB6mYY); the clicks and narration are in [demo/CLICKS.md](demo/CLICKS.md) |
 | Holdings: search, add, top live reason per holding | Live | `/dashboard`, reads `GET /v2/assets` and `/v2/assets/{id}/theses` through the server |
 | Reason card: must be true, proven wrong if, time frame, backers with 30-day record, the other side, timeline | Live | `/dashboard/reason/{id}` |
 | "This is why I hold" | Live | saved server-side under a hashed browser key; survives reloads and other devices with the key |
@@ -53,7 +55,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Centaur `thesis.ended` webhook | Live | endpoint registered; Centaur's signed test delivery was accepted on 12 Dec 2026; signatures checked against the published test vectors (`web/tests/signature.test.ts`) |
 | Daily re-read (catches ends and reopens) | Live | Vercel Cron at 06:30 UTC; a forced reopen was detected on the production database and then removed |
 | Telegram alerts and round-up | Live | a real phone received a test message and an end alert sent through the signed webhook path on 13 Dec 2026 (`web/scripts/tg-proof.mjs`) |
-| Early warning before an end | Live | a Telegram message when traders on a reason's side fall by a quarter, and by 2 or more, since the last read |
+| Early warning before an end | Live | first in your round-up when traders on a reason's side fall by a quarter, and by 2 or more, since the last read |
 | Still holding, per reason you hold | Live | each adopted reason on Holdings says how many backers still hold its side, in red under half |
 | Price context | Live | price now, each side's average entry and open return, each backer's open return, from Centaur's open positions |
 | Explore | Live | `/dashboard/explore`: top live reasons, recently ended, where traders piled in this week, by market |
@@ -68,7 +70,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
 | Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
-| Email alerts | Live | the same alerts as Telegram by email; a confirm link first, nothing before it is opened, one-click unsubscribe in every email |
+| Email alerts | Live | the same alerts as Telegram by email; a confirm link first, one-click unsubscribe in every email. On 13 Dec 2026 a confirmation, a test and a round-up reached real Proton and Gmail inboxes through Brevo |
 | Broker sync, earnings calendar | Planned | each needs a data source Nihility does not have |
 
 ## The 20-second pitch
@@ -124,11 +126,11 @@ All six were taken from the live site on 13 Dec 2026 with a fresh profile that w
 | | |
 |---|---|
 | ![Holdings](docs/media/holdings.webp) | ![NVIDIA](docs/media/asset.webp) |
-| **Holdings** — three holdings imported in one paste; the NVIDIA reason this holder picked shows *19 of 42 backers still hold long, fewer than half*. | **An asset** — NVIDIA at $128.29; longs got in at $170.28 on average and sit at −23.1% across 57 positions; 57 long against 8 short. |
+| **Holdings**: three holdings imported in one paste; the NVIDIA reason this holder picked shows *19 of 42 backers still hold long, fewer than half*. | **An asset**: NVIDIA at $128.29; longs got in at $170.28 on average and sit at −23.1% across 57 positions; 57 long against 8 short. |
 | ![Reason](docs/media/reason.webp) | ![Trader](docs/media/trader.webp) |
-| **A reason** — what must be true, what proves it wrong under the dashed line, Centaur's latest check with its source, and where the 42 backers stand: 19 long, 1 short, 22 with no position. | **A trader** — The Long Investor: 40% of positions won over 30 days, median −4.0% over 72 positions, 33 open now with entry, mark and return. |
+| **A reason**: what must be true, what proves it wrong under the dashed line, Centaur's latest check with its source, and where the 42 backers stand: 19 long, 1 short, 22 with no position. | **A trader**: The Long Investor: 40% of positions won over 30 days, median −4.0% over 72 positions, 33 open now with entry, mark and return. |
 | ![Explore](docs/media/explore.webp) | ![Ended](docs/media/ended.webp) |
-| **Explore** — the reasons carrying the most weight across every market today, filterable by stocks, crypto, indices and commodities. | **Ended** — on these holdings, 17 reasons proven wrong in 30 days; 108 of their backers still on the same side, 40 of them with no live reason left. |
+| **Explore**: the reasons carrying the most weight across every market today, filterable by stocks, crypto, indices and commodities. | **Ended**: on these holdings, 17 reasons proven wrong in 30 days; 108 of their backers still on the same side, 40 of them with no live reason left. |
 
 ## ▶ Run the day-one checks
 
@@ -170,27 +172,27 @@ keeps score of which reasons survive.
 
 ## What it does
 
-- **Reason cards** — per holding: title, what must be true, what would prove it wrong, time frame,
+- **Reason cards**: for each holding, the title, what must be true, what would prove it wrong, time frame,
   backers, how many still hold, their record.
-- **"This is why I hold"** — one tap adopts a reason; alerts follow only adopted reasons.
-- **Still holding, at a glance** — every reason you hold shows how many of its backers still hold
+- **"This is why I hold"**: one tap adopts a reason; alerts follow only adopted reasons.
+- **Still holding, at a glance**: every reason you hold shows how many of its backers still hold
   its side, in red once fewer than half do.
-- **Early warning** — when a quarter of the traders on your reason's side close or flip in a day,
+- **Early warning**: when a quarter of the traders on your reason's side close or flip in a day,
   you hear before the reason ends.
-- **The other side** — the strongest opposing reason and the question both sides argue about.
-- **Ended, with proof** — why and when it ended, the original post, the cited sources.
-- **Proven wrong, still holding** — still holding, moved to another live reason, no live reason left.
-- **Price context** — price now, where each side got in, how each backer's position stands.
-- **Timeline** — support for a reason over time, rebuilt from post dates, then daily snapshots.
-- **Traders** — each backer has a page with their record and open positions; follow one and their
+- **The other side**: the strongest opposing reason and the question both sides argue about.
+- **Ended, with proof**: why and when it ended, the original post, the cited sources.
+- **Proven wrong, still holding**: still holding, moved to another live reason, no live reason left.
+- **Price context**: price now, where each side got in, how each backer's position stands.
+- **Timeline**: support for a reason over time, rebuilt from post dates, then daily snapshots.
+- **Traders**: each backer has a page with their record and open positions; follow one and their
   moves arrive in your round-up.
-- **Reason scoreboard** — which traders' reasons play out and which get proven wrong, sortable.
-- **Explore** — top live reasons in every market, recent ends, and where traders piled in this week.
-- **Your own words** — a note per holding with a date to look again, sent back to you on that day.
-- **You choose when** — ends and reopens arrive at once. Everything else waits for one round-up at
-  the hour you pick, sent only on days something changed. Never the same news twice.
-- **Public record** — every reason flagged and what happened next, reopens included, with share cards.
-- **No account** — a random key in your browser; a restore link moves it to another device; export
+- **Reason scoreboard**: which traders' reasons play out and which get proven wrong, sortable.
+- **Explore**: top live reasons in every market, recent ends, and where traders piled in this week.
+- **Your own words**: a note per holding with a date to look again, sent back to you on that day.
+- **You choose when**: ends and reopens arrive at once, on Telegram, email, or both. Everything
+  else waits for one round-up at the hour you pick, sent only on days something changed. Never the same news twice.
+- **Public record**: every reason flagged and what happened next, reopens included, with share cards.
+- **No account**: a random key in your browser; a restore link moves it to another device; export
   and delete are one click each.
 
 ## A holder's week, step by step
