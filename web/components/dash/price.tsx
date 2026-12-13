@@ -9,8 +9,8 @@ export function money(v: number | null, quote: string | null) {
 
 export function pctSigned(v: number | null) {
   if (v == null) return "–"
-  const r = Math.abs(v) < 0.05 ? 0 : v
-  return `${r < 0 ? "−" : "+"}${Math.abs(r).toFixed(1)}%`
+  if (Math.abs(v) < 0.05) return "0.0%"
+  return `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}%`
 }
 
 /** Current price, and where each side got in and stands, from traders' open positions. */
