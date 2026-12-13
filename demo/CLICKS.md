@@ -1,133 +1,105 @@
-# Nihility demo: clicks and narration
+# Nihility demo: clicks and narration (2:30)
 
-About 3 minutes. Everything happens on the website at **https://nihility-app.vercel.app**.
-Each scene has the clicks on the left of the arrow and what you say under it. The labels in
+Everything happens on the website at **https://nihility-app.vercel.app**. The narration runs the
+whole video: about 375 words, which is 2:30 at an easy pace (150 words a minute), so there are no
+silent stretches. Do each scene's clicks **while** you say its lines, not before them. Labels in
 **bold** are exactly what the screen shows.
 
-The numbers change once a day as traders move. Where the script quotes a number, read the one on
-your screen instead (the ones in brackets are what the live site showed on 13 Dec 2026).
+Numbers change once a day as traders move. Where a line has a number in [brackets], say the one
+on your screen. The brackets show what the live site read on 13 Dec 2026.
 
 ## Before you hit record
 
-- Open a private or incognito window, so you start with no holdings.
-- Browser window about 1440 × 900, zoom 100%. Close other tabs.
-- Go to **https://nihility-app.vercel.app** and wait for the hero video to start.
+- Open a private or incognito window, so the app starts with no holdings.
+- Window about 1440 × 900, zoom 100%, other tabs closed.
+- Go to **https://nihility-app.vercel.app** and let the hero video start.
 
 ---
 
-## 1. The question (0:00 – 0:12)
+## 1. The question · 0:00 – 0:12
 
-**Click:** nothing. Let the landing play, then scroll slowly once down to the card row and back up.
+**Clicks:** none. Scroll slowly down to the row of cards and back up while you talk.
 
-> Most people buy something for a reason, and then they only ever watch the price. The price tells
-> you what happened. It doesn't tell you whether your reason is still true. That's what Nihility is
-> for.
+> Most people buy something for a reason, and then they only ever watch the price. But the price
+> can't tell you whether your reason is still true. That's what Nihility is for.
 
-## 2. Add what you own (0:12 – 0:35)
+## 2. Add what you own · 0:12 – 0:32
 
-**Click:** **OPEN APP** in the hero → the **Holdings** page opens.
-**Click:** **Paste a list or a broker CSV** → type `NVDA, BTC, VOO` → **Import**.
-Wait for the toast (**Added BTC, NVDA, SP500** · **Read VOO as the S&P 500**) and the three cards.
+**Clicks:** **OPEN APP** → **Paste a list or a broker CSV** → type `NVDA, BTC, VOO` → **Import**.
+The toast reads **Added BTC, NVDA, SP500** and **Read VOO as the S&P 500**.
 
-> No sign-up. I paste what I own, the way it looks in my broker. VOO is a fund, so Nihility reads it
-> as the S&P 500. Each holding now shows the strongest live reason that traders with real money in
-> give for holding it, how many back it, and how long it's meant to play out.
+> There's no sign-up. I paste what I own, the way my broker lists it. VOO is a fund, so Nihility
+> reads it as the S&P 500. Now every holding shows the strongest live reason traders with real
+> money in give for owning it, and how many back it.
 
-## 3. Pick the reason that's yours (0:35 – 1:00)
+## 3. Pick the reason that's yours · 0:32 – 0:55
 
-**Click:** the **NVIDIA** name on its card → the NVIDIA page opens.
-Hover the price panel, then the first reason card.
+**Clicks:** the **NVIDIA** name → rest on the price panel → rest on the first reason card →
+**This is why I hold** (it turns into **Why I hold**).
 
-> Here's NVIDIA. Price now [$128.29], where the longs and shorts got in on average, and how they
-> stand. Then the reasons. The top one: *"Hyperscaler AI spending keeps demand for NVIDIA's
-> data-centre compute strong."* And right under it, the part nobody else shows you: what would
-> prove it wrong. *"Hyperscalers cut AI capex plans or NVIDIA reports or guides to decelerating
-> data-centre demand."*
+> Let's open NVIDIA. Price right now, [$128.29], and where the longs and shorts got in. Then the
+> reasons. The top one says AI spending by the big cloud companies keeps NVIDIA's chips in demand.
+> Right under it, what would prove it wrong: if they cut that spending. That's why I own it. One
+> tap, and it's mine.
 
-**Click:** **This is why I hold** on that card. It turns into **Why I hold**.
+## 4. Inside the reason · 0:55 – 1:28
 
-> That's my reason. One tap. I don't write anything, and from now on Nihility watches that reason
-> for me.
+**Clicks:** **Open** on the same card. Scroll slowly past the dashed line under **Proven wrong if**,
+then **Latest check**, then **Where its backers stand**, then the **Backers** table.
 
-## 4. Inside a reason (1:00 – 1:40)
+> This is the reason itself. What has to be true, and under the dashed line, what would break it.
+> The latest check comes from Centaur, with its source, so nobody here is guessing from headlines,
+> and no model is either. Now the honest part. Of the [42] traders who back this reason, only [19]
+> still hold it today. For every backer I can see their position today, how it's doing, and how
+> often they've been right this month.
 
-**Click:** **Open** on the same card → the reason page opens.
-Scroll slowly: the dashed line under **Proven wrong if**, then **Latest check**, then
-**Traders voicing it, by month**, then **Where its backers stand**, then the **Backers** table.
+## 5. A trader · 1:28 – 1:40
 
-> This is the reason itself. What must be true, and under the dashed line, what would prove it
-> wrong. The latest check is Centaur's, with its source, not a guess of ours. Nobody here reads the
-> news and decides for you.
->
-> And this is where it gets honest: of the [42] traders who back this reason, [19] still hold
-> long today. The rest have no position. Each backer, what they hold now, how that position is
-> doing, and their record over the last 30 days.
+**Clicks:** a name in the **Backers** table (for example **Ren**) → **Follow** (it turns into
+**Following**).
 
-## 5. A trader (1:40 – 1:55)
+> Every backer has a page: their record over a day, a week and a month, and everything they hold
+> right now. Follow one, and their moves come to me too.
 
-**Click:** a trader name in the **Backers** table (for example **Ren**) → the trader page opens.
-**Click:** **Follow**. It turns into **Following**.
+## 6. What ended, and who kept holding · 1:40 – 2:00
 
-> Any backer has a page: how often their positions won over a day, a week and a month, and what
-> they hold right now. If I follow one, their moves come to me too.
+**Clicks:** **Ended** in the sidebar → the **Proven wrong** tab → scroll past two cards.
 
-## 6. What ends, and who keeps holding (1:55 – 2:20)
+> When a reason ends, the verdict is published, with its sources. On my holdings, [17] reasons were
+> proven wrong this month. [108] of their backers are still holding the same side anyway, and [40]
+> of those have no live reason left at all. Still holding is not the same as still right.
 
-**Click:** **Ended** in the sidebar.
+## 7. Who's actually been right · 2:00 – 2:10
 
-> When a reason ends, the verdict is published: proven wrong, played out, target hit, or expired,
-> with the sources. On my holdings, [17] reasons were proven wrong in the last 30 days. [108] of
-> their backers are still on the same side anyway, and [40] of those have no live reason left.
-> Still holding isn't the same as still right, and Nihility keeps those apart.
+**Clicks:** **Scoreboard** in the sidebar → **Least often wrong**.
 
-**Click:** the **Proven wrong** tab, and scroll past one or two cards.
+> The scoreboard ranks traders by how their reasons actually ended, not by how loud they are, and
+> only once they have five ended reasons.
 
-## 7. Who's actually been right (2:20 – 2:35)
+## 8. You decide when you hear · 2:10 – 2:25
 
-**Click:** **Scoreboard** in the sidebar → **Least often wrong**.
+**Clicks:** **Alerts** in the sidebar → point at **Connect Telegram** → scroll to
+**When you hear from Nihility** → **Round-up time** → **7:00 pm**.
 
-> The scoreboard ranks traders by how their reasons ended, not by how loud they are. A share only
-> shows once someone has at least five ended reasons, so one lucky call doesn't make anyone a
-> genius.
+> The moment a reason I hold ends, Telegram tells me. Everything else, early warnings and moves by
+> traders I follow, waits for one round-up at the hour I choose, and only on days something
+> changed. Quiet days stay quiet.
 
-## 8. The wider market (2:35 – 2:45)
+## 9. Close · 2:25 – 2:30
 
-**Click:** **Explore** in the sidebar → **Piling in this week**.
+**Clicks:** **Holdings** in the sidebar; rest the cursor on the NVIDIA card.
 
-> Explore shows the reasons carrying the most weight in every market, and where traders piled in
-> this week.
-
-## 9. You decide when you hear (2:45 – 3:10)
-
-**Click:** **Alerts** in the sidebar. Point at **Connect Telegram**, then scroll to
-**When you hear from Nihility** and read the summary box.
-**Click:** the **Round-up time** dropdown → pick **7:00 pm**.
-
-> And here's how it reaches me. The moment a reason I hold ends or reads live again, I get a
-> message on Telegram. Everything else, early warnings, moves by traders I follow, waits for one
-> round-up at the hour I pick, and only on days something actually changed. On a quiet day, I
-> hear nothing.
-
-## 10. Close (3:10 – 3:20)
-
-**Click:** **Holdings** in the sidebar. Hover the NVIDIA card's line
-**[19] of [42] backers still hold long**.
-
-> So: the reason I own it, what would break it, who's still in, and a message the day it ends.
-> That's Nihility.
+> Know why you own it, and know the day it stops being true.
 
 ---
 
-### Optional 10-second phone cut-in after scene 9
+### Pacing
 
-Only if your Telegram is connected (Alerts → **Connect Telegram** → **Start** in the bot, done
-before recording). On the Alerts page press **Send a test message**, then cut to the phone showing
-**Test from Nihility** arriving.
-
-> And that's the message landing on my phone.
+- Finish a scene early: keep scrolling slowly on the same page. Don't click ahead.
+- Running long: drop scene 7. The video still ends near 2:20 and the story holds.
+- Say the bracketed numbers as they appear on your screen; the sentences around them stay the same.
 
 ### If something is off
 
-- A number differs from the brackets: say the one on screen. They update once a day.
-- **Pick your reason** shows on a card: that's expected before you tap **This is why I hold**.
+- **Pick your reason** shows on a card: expected until you press **This is why I hold**.
 - A logo shows letters instead of an image: the logo host didn't answer; the page is fine.
