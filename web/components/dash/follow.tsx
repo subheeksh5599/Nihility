@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { useNihility } from "@/lib/client/store"
 
-/** Follow or unfollow a trader; their moves arrive once a day on Telegram. Text link in tables, a button on the trader page. */
+/** Follow or unfollow a trader; their moves arrive in the holder’s round-up. Text link in tables, a button on the trader page. */
 export function FollowButton({ traderId, name, variant = "link" }: { traderId: number; name: string; variant?: "link" | "button" }) {
   const following = useNihility((s) => Boolean(s.profile?.follows.some((f) => f.traderId === traderId)))
   const busy = useNihility((s) => Boolean(s.busy[`f:${traderId}`]))

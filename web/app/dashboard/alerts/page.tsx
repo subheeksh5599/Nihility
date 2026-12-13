@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { useNihility } from "@/lib/client/store"
+import { hourLabel } from "@/lib/rules"
 import { formatDay } from "@/lib/rules"
 
 function TelegramPanel() {
@@ -224,6 +225,7 @@ function SettingsPanel() {
   const settings = useNihility((s) => s.profile?.settings)
   const save = useNihility((s) => s.saveSettings)
   if (!settings) return null
+  const tz = settings.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const update = async (patch: Partial<typeof settings>) => {
     try {
       await save(patch)
@@ -231,38 +233,70 @@ function SettingsPanel() {
       toast.add({ title: "Not saved", description: (err as Error).message, type: "error" })
     }
   }
-  const DIGEST = [
-    { v: "daily", label: "Daily" },
-    { v: "weekly", label: "Mondays" },
-    { v: "off", label: "Off" },
+  const MODES = [
+    { v: "changes", label: "When something changed", hint: "nothing is sent on a quiet day" },
+    { v: "weekly", label: "Mondays", hint: "a summary every Monday, plus warnings on the day" },
+    { v: "off", label: "Off", hint: "only ends, and the extras you switch on below" },
   ] as const
+  const mode = MODES.find((m) => m.v === settings.digest) ?? MODES[0]
   return (
-    <Panel title="What to send">
-      <div className="flex flex-col gap-2">
-        <span className="text-sm">Digest of where your reasons stand</span>
-        <div className="flex gap-2" role="radiogroup" aria-label="Digest">
-          {DIGEST.map((d) => (
-            <Button key={d.v} size="sm" variant={settings.digest === d.v ? "default" : "outline"} role="radio" aria-checked={settings.digest === d.v} onClick={() => update({ digest: d.v })}>
-              {d.label}
+    <Panel title="When you hear from Nihility">
+      <div className="flex flex-col gap-1 rounded-lg bg-muted/60 p-3 text-sm">
+        <span>
+          <span className="font-medium">Right away:</span> when a reason you hold ends or reads live again.
+        </span>
+        <span>
+          <span className="font-medium">At {hourLabel(settings.hour)} your time</span> <span className="text-muted-foreground">({tz})</span>: one round-up,{" "}
+          {settings.digest === "changes" ? "only on days something changed" : settings.digest === "weekly" ? "a full summary on Mondays and any warnings on other days" : "only if a warning, a followed move or a reminder is waiting"}.
+        </span>
+        <span className="text-muted-foreground">Nothing else, and never the same news twice.</span>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t pt-4">
+        <span className="text-sm">Round-up</span>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Round-up">
+          {MODES.map((m) => (
+            <Button key={m.v} size="sm" variant={settings.digest === m.v ? "default" : "outline"} role="radio" aria-checked={settings.digest === m.v} onClick={() => update({ digest: m.v })}>
+              {m.label}
             </Button>
           ))}
         </div>
+        <span className="text-xs text-muted-foreground">{mode.hint}</span>
       </div>
+
+      <label className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm">Round-up time</span>
+          <span className="text-xs text-muted-foreground">Warnings, followed moves and reminders wait for this hour</span>
+        </span>
+        <select
+          value={settings.hour}
+          onChange={(e) => update({ hour: Number(e.target.value) })}
+          aria-label="Round-up time"
+          className="h-9 rounded-lg border bg-background px-3 text-sm"
+        >
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {hourLabel(h)}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">
-          <span className="text-sm">Early warning</span>
-          <span className="text-xs text-muted-foreground">When a quarter or more of the traders still on a reason’s side close or flip in a day, before the reason ends</span>
+          <span className="text-sm">Early warnings</span>
+          <span className="text-xs text-muted-foreground">A quarter or more of the traders on a reason’s side closed or flipped in a day, before the reason ends</span>
         </span>
-        <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warning" />
+        <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warnings" />
       </label>
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-sm">Moves by traders you follow</span>
-          <span className="text-xs text-muted-foreground">Opens, adds, trims and closes, once a day</span>
+          <span className="text-xs text-muted-foreground">Opens, adds, trims and closes since the last round-up</span>
         </span>
         <Switch checked={settings.followMoves} onCheckedChange={(v) => update({ followMoves: Boolean(v) })} aria-label="Moves by traders you follow" />
       </label>
-      <p className="text-xs text-muted-foreground">An end or a reopen of a reason you hold is always sent.</p>
     </Panel>
   )
 }

@@ -131,6 +131,8 @@ export const useNihility = create<State>((set, get) => {
       try {
         const profile = await api<ProfileView>("/api/me", { key })
         set({ profile, loading: false, error: null })
+        // round-ups go out at the holder's own hour, so the server needs their time zone once they have anything to hear about
+        if (!profile.settings.tz && (profile.telegram.linked || profile.adoptions.length > 0)) void get().saveSettings({}).catch(() => undefined)
       } catch (err) {
         set({ error: (err as Error).message, loading: false })
       }
@@ -195,7 +197,8 @@ export const useNihility = create<State>((set, get) => {
         .then(async () => {
           const latest = get().profile?.settings
           if (!latest) return
-          const saved = await api<ProfileView>("/api/me/settings", { method: "PUT", key: await keyReady(), body: JSON.stringify(latest) })
+          const body = { ...latest, tz: latest.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
+          const saved = await api<ProfileView>("/api/me/settings", { method: "PUT", key: await keyReady(), body: JSON.stringify(body) })
           set((s) => ({ profile: s.profile ? { ...saved, settings: s.profile.settings } : saved }))
         })
       return settingsChain.catch(async (err) => {
