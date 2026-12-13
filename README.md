@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-live-2ecc71)
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/unit%20tests-22%2F22%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/tests-75%20unit%20%2B%209%20contract%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
@@ -56,6 +56,10 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Follow a trader | Live | follow from backers or the scoreboard; their opens, adds, trims and closes arrive once a day |
 | Your own reason | Live | a note per holding with a date to look again; Telegram reminder on that date |
 | Import, settings, restore link, export, delete | Live | paste tickers or a broker CSV; digest daily, Mondays or off; a link that opens your list on another device; JSON download; delete everything |
+| Trader page | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions with entries and returns, moves in the last 30 days, follow |
+| Still holding, per reason you hold | Live | each adopted reason on Holdings says how many backers still hold its side, in red under half |
+| Fund tickers | Live | VOO, SPY, IVV, QQQM, IWM, GLD, IAU, IBIT and more read as the asset they track, in search and import |
+| Scoreboard controls | Live | sort by least or most often wrong, most played out; floor at 5 ended reasons; find a trader |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
 | Email alerts, broker sync, earnings calendar | Not built | each needs a data source or account Nihility does not have |
 | Browser walk in Firefox | Passing | `python3 web/scripts/e2e_firefox.py`: landing links, add a holding, adopt, reload, reason, every page, Telegram offer |
@@ -119,7 +123,9 @@ npm install
 vercel env pull .env.local     # or set DATABASE_URL and CENTAUR_API_KEY yourself
 node --env-file=.env.local scripts/migrate.mjs
 npm run dev                    # http://localhost:3000, the landing at /, the app at /dashboard
-npm test                       # 22 unit tests: the split, timeline, alert rules, scoreboard, signatures, message escaping
+npm test                       # 75 unit and route tests
+npm run test:contract          # 9 checks against the live Centaur API (needs CENTAUR_API_KEY)
+python3 scripts/e2e_v2.py      # 13-step Firefox walk of a running build: the split, timeline, alert rules, scoreboard, signatures, message escaping
 ```
 
 Server environment: `CENTAUR_API_KEY`, `DATABASE_URL` (Postgres), `CRON_SECRET`, `CENTAUR_WEBHOOK_SECRET`,
