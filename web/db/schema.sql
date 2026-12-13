@@ -132,3 +132,26 @@ CREATE TABLE IF NOT EXISTS email_subs (
   created_at       timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS email_subs_confirm ON email_subs (confirm_hash);
+
+-- v4: holders choose when they hear. Ends and reopens stay instant; everything else waits for the
+-- holder's own hour and goes out as one round-up, and only when there is something new in it.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS digest_hour smallint NOT NULL DEFAULT 9;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS tz text NOT NULL DEFAULT 'UTC';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS last_roundup_on date;
+ALTER TABLE settings ALTER COLUMN digest SET DEFAULT 'changes';
+UPDATE settings SET digest = 'changes' WHERE digest = 'daily';
+
+ALTER TABLE adoptions ADD COLUMN IF NOT EXISTS seen_state text;
+ALTER TABLE adoptions ADD COLUMN IF NOT EXISTS seen_backers integer;
+ALTER TABLE adoptions ADD COLUMN IF NOT EXISTS seen_holding integer;
+
+CREATE TABLE IF NOT EXISTS pending (
+  profile_id  text NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  key         text NOT NULL,
+  kind        text NOT NULL,           -- warning | move | reminder
+  line        text NOT NULL,           -- one Telegram-HTML line for the round-up
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  sent_at     timestamptz,
+  PRIMARY KEY (profile_id, key)
+);
+CREATE INDEX IF NOT EXISTS pending_unsent ON pending (profile_id) WHERE sent_at IS NULL;
