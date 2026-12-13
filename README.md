@@ -29,8 +29,8 @@
 > **Status: live at [nihility-app.vercel.app](https://nihility-app.vercel.app).** Every screen below
 > runs on Centaur's live data. The end webhook, the daily re-read and the Telegram bot
 > ([@Nihility567_bot](https://t.me/Nihility567_bot)) are wired to production, and a real phone has
-> received an end alert through the signed webhook path. Email alerts are built and switched off;
-> they are on the [build plan](docs/BUILD.md#later), not in the product.
+> received an end alert through the signed webhook path. Email alerts are live too: a real inbox has
+> received the confirmation, a test and a round-up, and the one-click unsubscribe stops them.
 
 Type what you own. Nihility shows the reasons traders with real money in give for holding it or
 betting against it: what must be true, what would prove it wrong, how many back it and who is still
@@ -68,7 +68,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/build`, `/docs/checks` |
 | Installable app | Live | web manifest; add to home screen opens the dashboard |
 | Day-one data checks | Checked | 12 of 12 holdings have live reasons; 29 invalidated reasons, 248 backers, 120 still hold, 43 with no live reason ([experiments](experiments/README.md)) |
-| Email alerts | Planned | built, tested and switched off until a sending account exists ([build plan](docs/BUILD.md#later)) |
+| Email alerts | Live | the same alerts as Telegram by email; a confirm link first, nothing before it is opened, one-click unsubscribe in every email |
 | Broker sync, earnings calendar | Planned | each needs a data source Nihility does not have |
 
 ## The 20-second pitch
@@ -316,7 +316,7 @@ flowchart TB
 The browser only talks to the Nihility server: the Centaur key, the webhook secret, the bot token
 and the database URL live on the server and are imported only by `server-only` modules. Centaur
 talks to the server through one signed webhook, and the server talks to people through
-`lib/deliver.ts`, which already carries the email channel for the day it is switched on.
+`lib/deliver.ts`, which sends each message on Telegram, email, or both.
 
 ### One end, from Centaur to a phone
 
@@ -389,7 +389,7 @@ sequenceDiagram
 | `pending` | warnings, followed moves and reminders waiting for a holder's round-up, each queued once |
 | `trader_cursor` | how far each followed trader's moves have been read |
 | `runs` | each daily job's summary |
-| `email_subs` | the planned email channel; empty while it is off |
+| `email_subs` | one address per holder: confirmed or waiting, plus the token behind the unsubscribe link |
 
 ## Where each rule is enforced
 
@@ -465,6 +465,10 @@ sequenceDiagram
 - **Trap: two quick settings changes.** Changing the round-up mode and then a switch disabled the switch
   while the first save ran, and the second tap was lost. Settings now show at once and save one
   after another, each from the latest choices.
+- **Trap: Brevo refuses an empty headers object.** The confirmation email carries no unsubscribe
+  headers, and sending `headers: {}` came back as "headers is blank" on the first live send, though
+  every test passed: the fake accepted it. The field is now left out when empty, and the fake
+  refuses a blank one the way the real API does, so the tests fail without the fix.
 - **Trap: a digest with nothing new is spam.** The first version sent every holder a list of their
   reasons every morning, and running the job twice sent it twice. Now ends are instant, everything
   else waits for one round-up at the holder's own hour, a round-up with nothing new is not sent, and
@@ -523,7 +527,9 @@ sequenceDiagram
   (83 of 128 for the sample thesis), so the backfilled timeline is a lower bound.
 - **Prices are Centaur's marks.** The price panel reads the mark on traders' open positions; an asset
   nobody holds shows no price.
-- **Telegram is the only channel today.** Email is built and switched off.
+- **Email comes from a free address.** Without a domain of our own, Brevo shows the sender on its
+  brevosend.com domain and replies go to the real address. The first emails can land in spam until
+  a reader marks them as not spam.
 - **Some funds are not in Centaur's directory.** Common index, metal and crypto funds are mapped to
   the asset they track; any other unknown ticker is reported back as not found.
 
@@ -552,7 +558,7 @@ sequenceDiagram
     │   ├── api/              28 routes: reads, profile, webhooks, cron
     │   ├── dashboard/        holdings, asset, reason, trader, explore, ended, scoreboard, alerts, record
     │   ├── docs/             the documents, served on the site
-    │   └── email/            the unsubscribe page for the planned email channel
+    │   └── email/            the page behind the unsubscribe link
     ├── components/
     │   ├── dash/             shell, reason parts, price panel, follow button
     │   └── ui/               base components
@@ -598,7 +604,7 @@ npm run dev                    # http://localhost:3000: the landing at /, the ap
 | `CRON_SECRET` (GitHub Actions secret) | `.github/workflows/hourly.yml` | the same value, so the hourly schedule can call `/api/cron/hourly` |
 | `TELEGRAM_WEBHOOK_SECRET` | the bot's webhook | Telegram sends it as a header |
 | `NIHILITY_SITE_URL` | links in messages and share cards | `https://nihility-app.vercel.app` in production |
-| `BREVO_API_KEY`, `EMAIL_FROM` | the planned email channel | unset: the Email panel stays hidden and nothing is sent |
+| `BREVO_API_KEY`, `EMAIL_FROM` | email alerts (Brevo, verified sender) | unset: the Email panel stays hidden and nothing is sent |
 
 None of them reach the browser.
 
@@ -623,7 +629,7 @@ signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/verc
 | Rules: split, time frames, escaping, scoreboard, tickers, fund aliases, warnings, round-up composition | `web/tests/rules.test.ts` | 29 |
 | Routes: import, notes, settings (hour, time zone, mode), follows, search, explore, webhook, cron | `web/tests/routes.test.ts` | 41 |
 | Daily read and round-ups: early warnings, followed moves, reminders, quiet days, modes, both channels, janitor | `web/tests/alerts.test.ts` | 19 |
-| The planned email channel: payload, conversion, confirm, unsubscribe | `web/tests/email.test.ts` | 31 |
+| Email: payload, conversion, confirm, unsubscribe | `web/tests/email.test.ts` | 31 |
 | Webhook signatures against Centaur's published vectors | `web/tests/signature.test.ts` | 5 |
 | Price formatting | `web/tests/price.test.ts` | 2 |
 | The browser's API helper: errors, cut-off bodies, offline | `web/tests/client-api.test.ts` | 4 |
@@ -640,8 +646,8 @@ shipped.
 
 ## Build plan
 
-Ten steps, each with an acceptance line, all done, plus a **Later** list (email alerts, broker
-sync, earnings calendar) in [docs/BUILD.md](docs/BUILD.md).
+Ten steps, each with an acceptance line, all done, plus email alerts (done) and a **Later** list
+(broker sync, earnings calendar) in [docs/BUILD.md](docs/BUILD.md).
 
 ## Documentation
 

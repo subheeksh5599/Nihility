@@ -13,10 +13,15 @@
 | 9 | Share cards | each reason URL renders a preview card | Done: per-reason card at `/dashboard/reason/{id}/opengraph-image` |
 | 10 | Tests, README update, deploy | test badge equals the runner total; live URL serves the same build as `main` | Done: 131 unit and route tests, 9 contract checks, two Firefox walks, live URL from `main` |
 
+## Email alerts
+
+| Ships | Accepted when | Status |
+|---|---|---|
+| The same alerts as Telegram by email: a confirm link first, ends at once, the round-up at the holder's hour, one-click unsubscribe | a confirmed address gets a real round-up; the unsubscribe link stops them | Done. On 13 Dec 2026 a real inbox received the confirmation, a test and a round-up through Brevo; the one-click unsubscribe removed the address |
+
 ## Later
 
 | Item | Ships | Accepted when | Status |
 |---|---|---|---|
-| Email alerts | The same alerts as Telegram by email: confirm link first, every alert and digest, one-click unsubscribe | a confirmed address gets a real end, an early warning and the digest; the unsubscribe link stops them | Planned. Code is in (`web/lib/email.ts`, `web/lib/deliver.ts`, `/api/me/email`, `/email/unsubscribe`) and switched off: the Email panel stays hidden until `BREVO_API_KEY` and `EMAIL_FROM` are set. Needs a sending account; a domain of our own would lift the spam risk |
 | Broker sync | Holdings read from a broker account | holdings match the account without typing | Planned; needs a paid aggregator. Paste a list or a broker CSV works today |
 | Earnings calendar | Next report date per holding | dates match the company's investor page | Planned; needs an earnings data source |

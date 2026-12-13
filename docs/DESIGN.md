@@ -90,7 +90,7 @@ flowchart TB
   subgraph Out["Delivery"]
     direction LR
     TG["Telegram bot"]
-    MAIL["email digest"]
+    MAIL["email: ends and round-ups"]
   end
   UI --> API
   API --> REST
