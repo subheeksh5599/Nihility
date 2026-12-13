@@ -147,13 +147,31 @@
   a:focus-visible,
   button:focus-visible,
   input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
   [role="button"]:focus-visible,
   [role="tab"]:focus-visible,
+  [role="switch"]:focus-visible,
+  [role="radio"]:focus-visible,
   summary:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     transition: none;
   }
+  /* pressed: a small press-in on every real control; disabled ones stay still */
+  button:active:not(:disabled),
+  [role="button"]:active:not([aria-disabled="true"]) {
+    translate: 0 1px;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+::selection {
+  background: color-mix(in oklab, var(--signal) 22%, transparent);
+  color: var(--foreground);
 }
 
 @utility num {
