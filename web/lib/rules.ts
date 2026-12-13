@@ -282,3 +282,90 @@ export function viewScoreboard<R extends { name: string; ended: number; invalida
   const dir = sort === "least-wrong" ? 1 : -1
   return [...scored.sort((a, b) => dir * (a.wrongShare! - b.wrongShare!) || byEnded(a, b)), ...rest]
 }
+
+export type DigestMode = "changes" | "weekly" | "off"
+
+/** How much a live reason must move before a round-up mentions it: small daily wiggles stay quiet. */
+export const CHANGE_FLOOR = 2
+
+export interface ReasonSnapshotLite {
+  backers: number | null
+  holding: number | null
+}
+
+/**
+ * What changed on a live reason since the holder was last told, as one plain clause, or null.
+ * The first look sets the baseline silently; ends and reopens are not repeated here because they
+ * were already sent the moment they happened.
+ */
+export function reasonChange(seen: ReasonSnapshotLite & { state: string | null }, now: ReasonSnapshotLite & { state: string }, side: string): string | null {
+  if (seen.state == null || now.state !== "live" || seen.state !== "live") return null
+  const parts: string[] = []
+  if (seen.holding != null && now.holding != null && Math.abs(now.holding - seen.holding) >= CHANGE_FLOOR) {
+    parts.push(`traders still holding ${side} ${seen.holding} → ${now.holding}`)
+  }
+  if (seen.backers != null && now.backers != null && Math.abs(now.backers - seen.backers) >= CHANGE_FLOOR) {
+    parts.push(`backers ${seen.backers} → ${now.backers}`)
+  }
+  return parts.length ? parts.join(", ") : null
+}
+
+export function hourLabel(h: number): string {
+  const hh = ((h % 24) + 24) % 24
+  return `${hh % 12 === 0 ? 12 : hh % 12}:00 ${hh < 12 ? "am" : "pm"}`
+}
+
+export interface RoundupInput {
+  mode: DigestMode
+  isWeeklyDay: boolean
+  hour: number
+  settingsUrl: string
+  changes: { title: string; url: string; change: string }[]
+  summary: { title: string; url: string; state: string }[]
+  warnings: string[]
+  moves: string[]
+  reminders: string[]
+}
+
+/** One message a day at the holder's hour, with only what is new. Null when there is nothing to say. */
+export function composeRoundup(r: RoundupInput): { subject: string; html: string; sections: string[] } | null {
+  const out: string[] = []
+  const sections: string[] = []
+  const link = (title: string, url: string) => `<a href="${url}">${tgEscape(title)}</a>`
+  if (r.warnings.length) {
+    sections.push("warnings")
+    out.push(`<b>Early warnings</b>`, ...r.warnings, ``)
+  }
+  if (r.mode === "changes" && r.changes.length) {
+    sections.push("changes")
+    out.push(`<b>What moved on your reasons</b>`, ...r.changes.map((c) => `• ${link(c.title, c.url)}: ${tgEscape(c.change)}`), ``)
+  }
+  if (r.mode === "weekly" && r.isWeeklyDay && r.summary.length) {
+    sections.push("week")
+    out.push(`<b>Your reasons this week</b>`, ...r.summary.map((c) => `• ${link(c.title, c.url)}: ${tgEscape(c.state)}`), ``)
+  }
+  if (r.moves.length) {
+    sections.push("moves")
+    out.push(`<b>Moves by traders you follow</b>`, ...r.moves.slice(0, 30), ``)
+  }
+  if (r.reminders.length) {
+    sections.push("reminders")
+    out.push(`<b>Look again</b>`, ...r.reminders, ``)
+  }
+  if (!sections.length) return null
+  const when = r.mode === "weekly" ? "Mondays, plus anything urgent" : "only when something changed"
+  out.push(`<i>Sent at ${hourLabel(r.hour)} your time, ${when}. Ends always come at once.</i> <a href="${r.settingsUrl}">Change when</a>`)
+  const subject = sections[0] === "warnings" ? "Early warning on a reason you hold" : sections.includes("changes") || sections.includes("week") ? "Your reasons: what moved" : "Your Nihility round-up"
+  return { subject, html: out.join("\n"), sections }
+}
+
+/** A time zone name the server can use, or null. */
+export function validTz(tz: unknown): string | null {
+  if (typeof tz !== "string" || tz.length > 64) return null
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz })
+    return tz
+  } catch {
+    return null
+  }
+}
