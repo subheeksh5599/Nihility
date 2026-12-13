@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { CheckIcon, ExternalLinkIcon, Loader2Icon } from "lucide-react"
 import Link from "next/link"
 
@@ -52,11 +54,13 @@ export function EndTag({ reason, at }: { reason: string | null | undefined; at: 
 }
 
 export function AssetLogo({ src, symbol, className }: { src: string | null | undefined; symbol: string; className?: string }) {
-  if (!src) {
+  // logos come from third-party hosts; a broken one falls back to the ticker instead of an empty box
+  const [broken, setBroken] = useState(false)
+  if (!src || broken) {
     return <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md bg-muted num text-[11px] text-muted-foreground", className)}>{symbol.slice(0, 4)}</span>
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" width={36} height={36} className={cn("size-9 shrink-0 rounded-md bg-muted object-contain p-1", className)} loading="lazy" />
+  return <img src={src} alt="" width={36} height={36} onError={() => setBroken(true)} className={cn("size-9 shrink-0 rounded-md bg-muted object-contain p-1", className)} loading="lazy" />
 }
 
 export function ErrorNote({ message, className }: { message: string; className?: string }) {
