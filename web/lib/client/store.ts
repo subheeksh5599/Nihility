@@ -51,7 +51,7 @@ interface State {
   telegramLink: () => Promise<string>
   telegramUnlink: () => Promise<void>
   telegramTest: () => Promise<void>
-  saveSettings: (v: ProfileView["settings"]) => Promise<void>
+  saveSettings: (patch: Partial<ProfileView["settings"]>) => Promise<void>
   saveNote: (assetId: number, body: string, reviewOn: string | null) => Promise<void>
   follow: (traderId: number) => Promise<void>
   unfollow: (traderId: number) => Promise<void>
@@ -62,6 +62,7 @@ interface State {
 
 let started = false
 let ready: Promise<void> | null = null
+let settingsChain: Promise<void> = Promise.resolve()
 
 export const useNihility = create<State>((set, get) => {
   async function withBusy(id: string, fn: () => Promise<void>) {
@@ -182,10 +183,23 @@ export const useNihility = create<State>((set, get) => {
         await api("/api/me/telegram/test", { method: "POST", key: await keyReady() })
       }),
 
-    saveSettings: (v) =>
-      withBusy("settings", async () => {
-        set({ profile: await api<ProfileView>("/api/me/settings", { method: "PUT", key: await keyReady(), body: JSON.stringify(v) }) })
-      }),
+    saveSettings(patch) {
+      // shown at once; saves run one after another, each from the latest choices, so quick taps are never lost
+      const before = get().profile
+      if (before) set({ profile: { ...before, settings: { ...before.settings, ...patch } } })
+      settingsChain = settingsChain
+        .catch(() => undefined)
+        .then(async () => {
+          const latest = get().profile?.settings
+          if (!latest) return
+          const saved = await api<ProfileView>("/api/me/settings", { method: "PUT", key: await keyReady(), body: JSON.stringify(latest) })
+          set((s) => ({ profile: s.profile ? { ...saved, settings: s.profile.settings } : saved }))
+        })
+      return settingsChain.catch(async (err) => {
+        await get().refresh()
+        throw err
+      })
+    },
 
     saveNote: (assetId, body, reviewOn) =>
       withBusy(`n:${assetId}`, async () => {

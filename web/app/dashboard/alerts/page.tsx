@@ -122,11 +122,10 @@ function TelegramPanel() {
 function SettingsPanel() {
   const settings = useNihility((s) => s.profile?.settings)
   const save = useNihility((s) => s.saveSettings)
-  const busy = useNihility((s) => Boolean(s.busy.settings))
   if (!settings) return null
   const update = async (patch: Partial<typeof settings>) => {
     try {
-      await save({ ...settings, ...patch })
+      await save(patch)
     } catch (err) {
       toast.add({ title: "Not saved", description: (err as Error).message, type: "error" })
     }
@@ -142,7 +141,7 @@ function SettingsPanel() {
         <span className="text-sm">Digest of where your reasons stand</span>
         <div className="flex gap-2" role="radiogroup" aria-label="Digest">
           {DIGEST.map((d) => (
-            <Button key={d.v} size="sm" variant={settings.digest === d.v ? "default" : "outline"} role="radio" aria-checked={settings.digest === d.v} disabled={busy} onClick={() => update({ digest: d.v })}>
+            <Button key={d.v} size="sm" variant={settings.digest === d.v ? "default" : "outline"} role="radio" aria-checked={settings.digest === d.v} onClick={() => update({ digest: d.v })}>
               {d.label}
             </Button>
           ))}
@@ -153,14 +152,14 @@ function SettingsPanel() {
           <span className="text-sm">Early warning</span>
           <span className="text-xs text-muted-foreground">When a quarter or more of the traders still on a reason's side close or flip in a day, before the reason ends</span>
         </span>
-        <Switch checked={settings.earlyWarnings} disabled={busy} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warning" />
+        <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warning" />
       </label>
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-sm">Moves by traders you follow</span>
           <span className="text-xs text-muted-foreground">Opens, adds, trims and closes, once a day</span>
         </span>
-        <Switch checked={settings.followMoves} disabled={busy} onCheckedChange={(v) => update({ followMoves: Boolean(v) })} aria-label="Moves by traders you follow" />
+        <Switch checked={settings.followMoves} onCheckedChange={(v) => update({ followMoves: Boolean(v) })} aria-label="Moves by traders you follow" />
       </label>
       <p className="text-xs text-muted-foreground">An end or a reopen of a reason you hold is always sent.</p>
     </Panel>
