@@ -1,0 +1,22 @@
+name: hourly round-ups
+
+# Vercel's free plan runs a cron once a day; holders pick their own hour, so this calls the
+# round-up sender every hour. The sender only messages holders whose hour has come and who have
+# not had a round-up today, so a late or repeated run sends nothing twice.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  roundups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send due round-ups
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 120 -H "Authorization: Bearer $CRON_SECRET" https://nihility-app.vercel.app/api/cron/hourly
