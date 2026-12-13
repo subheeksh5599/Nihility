@@ -432,7 +432,7 @@ export default function AlertsPage() {
   const adoptions = profile?.adoptions ?? []
   return (
     <>
-      <PageHeader title="Alerts" sentence="One message when a reason you hold ends or reads live again, and one daily note with where they all stand." />
+      <PageHeader title="Alerts" sentence="A message the moment a reason you hold ends or reads live again. Everything else in one round-up at the hour you pick, and only when something changed." />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <EmailOutcome />
