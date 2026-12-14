@@ -68,7 +68,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Restore link, export, delete | Live | a link that opens your list on another device; JSON download; delete everything |
 | Share cards | Live | every `/dashboard/reason/{id}` carries its own 1200x630 card and metadata; copy link and post on X |
 | Documents on the site | Live | `/docs/pitch`, `/docs/design`, `/docs/evidence`, `/docs/backtest`, `/docs/build`, `/docs/checks` |
-| `/why` on Telegram | Live | `/why NVDA` in a chat with the bot, or in any group it is in, answers with the top live reason, what would prove it wrong and how many backers still hold; a bare ticker works in a private chat |
+| `/why` on Telegram | Live | `/why NVDA` in a chat with the bot, or in any group it is in, answers with the top live reason, what would prove it wrong and how many backers still hold; a bare ticker works in a private chat, and `@Nihility567_bot NVDA` typed in any chat offers the same answer inline |
 | Feedback to Centaur | Live | "Does Centaur read this reason right?" on every reason, and "Tell Centaur a reason is missing" on a holding with none; passed to Centaur's `POST /v2/thesis-feedback`, one per holder and target a day |
 | Keeps working when Centaur does not | Live | every cached read keeps Centaur's last good answer; a refused key, a rate limit, an outage or a missing key serves that answer instead of an error page |
 | Runs without a database | Live | with only `CENTAUR_API_KEY` set, every reason, asset, trader and explore page works and Holdings says it is read-only |
@@ -570,8 +570,6 @@ sequenceDiagram
   a reader marks them as not spam.
 - **A kept answer can be old.** When Centaur refuses or fails, a page shows the last good answer,
   which can be hours old; the server log records when it was kept.
-- **Inline lookups need one switch.** `@Nihility567_bot NVDA` typed in any chat works once inline
-  mode is turned on for the bot in BotFather (`/setinline`); the code and the webhook are ready.
 - **Some funds are not in Centaur's directory.** Common index, metal and crypto funds are mapped to
   the asset they track; any other unknown ticker is reported back as not found.
 
