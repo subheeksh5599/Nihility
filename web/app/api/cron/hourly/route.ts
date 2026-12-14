@@ -8,7 +8,7 @@ import { sameSecret } from "@/lib/signature"
 export const dynamic = "force-dynamic"
 export const maxDuration = 120
 
-/** Called every hour (GitHub Actions schedule); sends each holder's round-up once their own hour has come. */
+/** Called every hour (24 daily Vercel crons, with a GitHub Actions schedule as backup); sends each holder's round-up once their own hour has come. */
 export async function GET(req: Request) {
   if (!sameSecret(req.headers.get("authorization")?.replace(/^Bearer /, ""), process.env.CRON_SECRET)) return fail(401, "UNAUTHORIZED", "Bad bearer")
   const summary = await sendRoundups()

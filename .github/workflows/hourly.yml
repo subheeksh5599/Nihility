@@ -1,6 +1,7 @@
 name: hourly round-ups
 
-# Vercel's free plan runs a cron once a day; holders pick their own hour, so this calls the
+# A backup to the 24 daily Vercel crons in web/vercel.json (one per hour; the free plan allows each
+# cron once a day). Holders pick their own hour, so this also calls the
 # round-up sender every hour. The sender only messages holders whose hour has come and who have
 # not had a round-up today, so a late or repeated run sends nothing twice.
 on:
