@@ -226,7 +226,7 @@ describe("round-ups at the holder's hour", () => {
     expect((await sendRoundups()).roundups).toBe(1)
     expect(sent).toHaveLength(1)
     const html = sent[0].html
-    expect(html.indexOf("Early warnings")).toBeLessThan(html.indexOf("Moves by traders you follow"))
+    expect(html.indexOf("Backers leaving")).toBeLessThan(html.indexOf("Moves by traders you follow"))
     expect(html).toContain("Look again")
     const mark = queries.find((q) => q.text.startsWith("UPDATE pending SET sent_at"))!
     expect(mark.values).toEqual(["p1", ["warn:1:d", "move:9", "note:1:d"]])

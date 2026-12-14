@@ -96,11 +96,11 @@ with sync_playwright() as p:
     # two quick changes in a row: both must stick
     pg.get_by_role("radio", name="Mondays").click()
     with pg.expect_response(lambda r: "/api/me/settings" in r.url and '"earlyWarnings":false' in (r.request.post_data or ""), timeout=T):
-        pg.get_by_role("switch", name="Early warnings").click()
+        pg.get_by_role("switch", name="Backers leaving").click()
     time.sleep(1)
     pg.reload(wait_until="load")
     expect(pg.get_by_role("radio", name="Mondays")).to_have_attribute("aria-checked", "true", timeout=T)
-    expect(pg.get_by_role("switch", name="Early warnings")).not_to_be_checked(timeout=T)
+    expect(pg.get_by_role("switch", name="Backers leaving")).not_to_be_checked(timeout=T)
     with pg.expect_response(lambda r: "/api/me/settings" in r.url and '"hour":19' in (r.request.post_data or ""), timeout=T):
         pg.get_by_label("Round-up time").select_option("19")
     time.sleep(1)

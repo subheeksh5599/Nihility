@@ -220,7 +220,7 @@ export function priceSummary(rows: { direction: "long" | "short"; openPrice: num
   return { current: marks.length ? marks[marks.length - 1] : null, quote, long: side("long"), short: side("short") }
 }
 
-/** Early warning: holders still on the reason's side fell by at least a quarter (and by 2 or more) since the last read. */
+/** Backers leaving: holders still on the reason's side fell by at least a quarter (and by 2 or more) since the last read. */
 export function weakening(before: number | null | undefined, now: number): boolean {
   if (before == null || before <= 0) return false
   return before - now >= 2 && (before - now) / before >= 0.25
@@ -334,7 +334,7 @@ export function composeRoundup(r: RoundupInput): { subject: string; html: string
   const link = (title: string, url: string) => `<a href="${url}">${tgEscape(title)}</a>`
   if (r.warnings.length) {
     sections.push("warnings")
-    out.push(`<b>Early warnings</b>`, ...r.warnings, ``)
+    out.push(`<b>Backers leaving</b>`, ...r.warnings, ``)
   }
   if (r.mode === "changes" && r.changes.length) {
     sections.push("changes")
@@ -355,7 +355,7 @@ export function composeRoundup(r: RoundupInput): { subject: string; html: string
   if (!sections.length) return null
   const when = r.mode === "weekly" ? "Mondays, plus anything urgent" : "only when something changed"
   out.push(`<i>Sent at ${hourLabel(r.hour)} your time, ${when}. Ends always come at once.</i> <a href="${r.settingsUrl}">Change when</a>`)
-  const subject = sections[0] === "warnings" ? "Early warning on a reason you hold" : sections.includes("changes") || sections.includes("week") ? "Your reasons: what moved" : "Your Nihility round-up"
+  const subject = sections[0] === "warnings" ? "Backers are leaving a reason you hold" : sections.includes("changes") || sections.includes("week") ? "Your reasons: what moved" : "Your Nihility round-up"
   return { subject, html: out.join("\n"), sections }
 }
 

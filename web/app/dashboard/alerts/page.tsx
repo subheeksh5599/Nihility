@@ -235,7 +235,7 @@ function SettingsPanel() {
   }
   const MODES = [
     { v: "changes", label: "When something changed", hint: "Nothing is sent on a quiet day." },
-    { v: "weekly", label: "Mondays", hint: "A summary every Monday, plus warnings on the day they happen." },
+    { v: "weekly", label: "Mondays", hint: "A summary every Monday, plus backers leaving on the day it happens." },
     { v: "off", label: "Off", hint: "Only ends, and the extras you switch on below." },
   ] as const
   const mode = MODES.find((m) => m.v === settings.digest) ?? MODES[0]
@@ -247,7 +247,7 @@ function SettingsPanel() {
         </span>
         <span>
           <span className="font-medium">At {hourLabel(settings.hour)} your time</span> <span className="text-muted-foreground">({tz})</span>: one round-up,{" "}
-          {settings.digest === "changes" ? "only on days something changed" : settings.digest === "weekly" ? "a full summary on Mondays and any warnings on other days" : "only if a warning, a followed move or a reminder is waiting"}.
+          {settings.digest === "changes" ? "only on days something changed" : settings.digest === "weekly" ? "a full summary on Mondays and backers leaving on other days" : "only if backers leaving, a followed move or a reminder is waiting"}.
         </span>
         <span className="text-muted-foreground">Nothing else, and never the same news twice.</span>
       </div>
@@ -267,7 +267,7 @@ function SettingsPanel() {
       <label className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-sm">Round-up time</span>
-          <span className="text-xs text-muted-foreground">Warnings, followed moves and reminders wait for this hour</span>
+          <span className="text-xs text-muted-foreground">Backers leaving, followed moves and reminders wait for this hour</span>
         </span>
         <select
           value={settings.hour}
@@ -285,10 +285,10 @@ function SettingsPanel() {
 
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">
-          <span className="text-sm">Early warnings</span>
-          <span className="text-xs text-muted-foreground">A quarter or more of the traders on a reason’s side closed or flipped in a day, before the reason ends</span>
+          <span className="text-sm">Backers leaving</span>
+          <span className="text-xs text-muted-foreground">A quarter or more of the traders on a reason’s side closed or flipped in a day. Traders often leave when a reason plays out, so it means exits, not that the reason failed</span>
         </span>
-        <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Early warnings" />
+        <Switch checked={settings.earlyWarnings} onCheckedChange={(v) => update({ earlyWarnings: Boolean(v) })} aria-label="Backers leaving" />
       </label>
       <label className="flex items-start justify-between gap-4 border-t pt-4">
         <span className="flex flex-col gap-0.5">

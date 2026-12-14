@@ -153,7 +153,7 @@ async function queue(profileId: string, key: string, kind: "warning" | "move" | 
   return r.length
 }
 
-/** An early warning waits for the holder's hour, once per reason per day, for holders who left them on. */
+/** Backers leaving waits for the holder's hour, once per reason per day, for holders who left them on. */
 async function sendEarlyWarning(w: { thesisId: number; title: string; side: string; before: number; now: number; day: string }) {
   const sql = db()
   const rows = await sql`SELECT a.profile_id FROM adoptions a

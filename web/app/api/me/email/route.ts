@@ -27,7 +27,7 @@ export async function PUT(req: Request) {
       await sendEmail({
         to: email,
         subject: "Confirm your Nihility alerts",
-        html: `<b>Confirm this address</b><br><br>Open the link to get Nihility alerts here: when a reason you hold ends or reads live again, early warnings, moves by traders you follow, reminders and your digest.<br><br><a href="${link}">Confirm and turn on email alerts</a><br><br>The link works for 7 days. If you did not ask for this, ignore it and nothing more is sent.`,
+        html: `<b>Confirm this address</b><br><br>Open the link to get Nihility alerts here: when a reason you hold ends or reads live again, backers leaving, moves by traders you follow, reminders and your digest.<br><br><a href="${link}">Confirm and turn on email alerts</a><br><br>The link works for 7 days. If you did not ask for this, ignore it and nothing more is sent.`,
         text: `Confirm this address for Nihility alerts:\n${link}\n\nThe link works for 7 days. If you did not ask for this, ignore it and nothing more is sent.`,
       })
     }

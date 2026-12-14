@@ -213,7 +213,7 @@ describe("round-up rules", () => {
   it("orders warnings first and says when and how to change it", () => {
     const r = composeRoundup({ ...base, warnings: ["• w"], changes: [{ title: "A&B", url: "https://x.test/r", change: "backers 1 → 3" }], reminders: ["• r"] })!
     expect(r.sections).toEqual(["warnings", "changes", "reminders"])
-    expect(r.subject).toBe("Early warning on a reason you hold")
+    expect(r.subject).toBe("Backers are leaving a reason you hold")
     expect(r.html).toContain('<a href="https://x.test/r">A&amp;B</a>: backers 1 → 3')
     expect(r.html).toContain("Sent at 9:00 am your time, only when something changed. Ends always come at once.")
     expect(r.html).toContain('<a href="https://x.test/a">Change when</a>')
