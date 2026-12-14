@@ -155,3 +155,11 @@ CREATE TABLE IF NOT EXISTS pending (
   PRIMARY KEY (profile_id, key)
 );
 CREATE INDEX IF NOT EXISTS pending_unsent ON pending (profile_id) WHERE sent_at IS NULL;
+
+-- v5: Centaur's last good answer per read, served when Centaur refuses, rate-limits or fails
+CREATE TABLE IF NOT EXISTS centaur_cache (
+  id          text PRIMARY KEY,        -- path and sorted query, never the key
+  data        jsonb NOT NULL,
+  fetched_at  timestamptz NOT NULL DEFAULT now()
+);
+
