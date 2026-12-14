@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { messageFor } from "@/lib/alerts"
-import { composeRoundup, hourLabel, reasonChange, validTz, type RoundupInput, formatDay, horizonLabel, parseTickers, priceSummary, TRACKS, trackedBy, viewScoreboard, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
+import { whyMessage, whyQuery, type WhyInput, composeRoundup, hourLabel, reasonChange, validTz, type RoundupInput, formatDay, horizonLabel, parseTickers, priceSummary, TRACKS, trackedBy, viewScoreboard, weakening, rankReasons, tallyScoreboard, liveCountingBySide, shouldAlert, statusChange, stillHoldingSplit, tgEscape, voicesPerMonth } from "@/lib/rules"
 
 const holding = (direction: "long" | "short") => ({ positionId: 1, direction, openedAt: "2026-11-01T00:00:00Z" })
 
@@ -229,5 +229,34 @@ describe("round-up rules", () => {
     expect(validTz("UTC")).toBe("UTC")
     expect(validTz("Mars/Olympus")).toBeNull()
     expect(validTz(5)).toBeNull()
+  })
+})
+
+describe("the /why answer", () => {
+  const base: WhyInput = {
+    asset: { name: "S&P 500", symbol: "SP500" },
+    via: "VOO",
+    thesis: { title: "Earnings <beat> & rates fall", side: "long", horizon: "swing", wrongIf: "CPI prints hot", backerCount: 1 },
+    onSide: 1,
+    seen: 1,
+    liveCount: 1,
+    reasonUrl: "https://n.test/r/1",
+    assetUrl: "https://n.test/a/839",
+  }
+  it("names the fund it read, escapes reason text, and uses singulars", () => {
+    const m = whyMessage(base)
+    expect(m.split("\n")[0]).toBe("<b>S&amp;P 500</b> (SP500), read from VOO")
+    expect(m).toContain('<a href="https://n.test/r/1">Earnings &lt;beat&gt; &amp; rates fall</a>')
+    expect(m).toContain("1 backer · 1 of 1 backers still hold long · 1 live reason on it")
+    expect(m).not.toContain("shown")
+  })
+  it("says plainly when there is no live reason", () => {
+    expect(whyMessage({ ...base, via: null, thesis: null, onSide: null, seen: 0, liveCount: 0, reasonUrl: null })).toBe(
+      '<b>S&amp;P 500</b> (SP500)\n\nNo live reason from traders with money in today.\n\n<a href="https://n.test/a/839">Open it on Nihility</a>'
+    )
+  })
+  it("reads one ticker from /why, a mention, or a $ sign, and nothing else", () => {
+    expect(["/why nvda", "/why@Nihility567_bot BTC", "$eth", "  brk.b ", "/WHY spx"].map(whyQuery)).toEqual(["NVDA", "BTC", "ETH", "BRK.B", "SPX"])
+    expect(["/why", "/why two words", "", "<script>", "ABCDEFGHIJKLM"].map(whyQuery)).toEqual([null, null, null, null, null])
   })
 })

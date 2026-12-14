@@ -369,3 +369,46 @@ export function validTz(tz: unknown): string | null {
     return null
   }
 }
+
+/** What the bot needs to answer "why would anyone hold X?" with the top live reason. */
+export interface WhyInput {
+  asset: { name: string; symbol: string }
+  /** the fund or quote symbol the person typed, when it was read as another asset (VOO as the S&P 500) */
+  via: string | null
+  thesis: { title: string; side: string; horizon: string; wrongIf: string; backerCount: number } | null
+  /** backers among the first `seen` who still hold the reason's side */
+  onSide: number | null
+  seen: number
+  liveCount: number
+  reasonUrl: string | null
+  assetUrl: string
+}
+
+/** The bot's answer to /why, in Telegram HTML. Only Centaur's published state and counts, no guess. */
+export function whyMessage(w: WhyInput): string {
+  const head = `<b>${tgEscape(w.asset.name)}</b> (${tgEscape(w.asset.symbol)})${w.via ? `, read from ${tgEscape(w.via)}` : ""}`
+  if (!w.thesis) return [head, "", "No live reason from traders with money in today.", "", `<a href="${w.assetUrl}">Open it on Nihility</a>`].join("\n")
+  const t = w.thesis
+  const holding = w.onSide === null ? null : `${w.onSide} of ${w.seen} backers${w.seen < t.backerCount ? " shown" : ""} still hold ${tgEscape(t.side)}`
+  return [
+    head,
+    "",
+    `Top live reason (${tgEscape(t.side)}, ${tgEscape(horizonLabel(t.horizon).toLowerCase())}):`,
+    `<a href="${w.reasonUrl}">${tgEscape(t.title)}</a>`,
+    "",
+    `<b>Proven wrong if:</b> ${tgEscape(t.wrongIf)}`,
+    "",
+    [`${t.backerCount} backer${t.backerCount === 1 ? "" : "s"}`, holding, `${w.liveCount} live reason${w.liveCount === 1 ? "" : "s"} on it`].filter(Boolean).join(" · "),
+    `<a href="${w.assetUrl}">All reasons</a> · tap "This is why I hold" there to hear the day it ends.`,
+  ].join("\n")
+}
+
+/** The text after /why, or after the bot's name in an inline query, as one ticker; null when it is not one. */
+export function whyQuery(text: string): string | null {
+  const q = text
+    .replace(/^\/why(@\w+)?/i, "")
+    .trim()
+    .replace(/^\$/, "")
+    .toUpperCase()
+  return /^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(q) ? q : null
+}

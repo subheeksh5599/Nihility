@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
-import { endLabel, formatDay } from "@/lib/rules"
+import { whyFor } from "@/lib/lookup"
+import { endLabel, formatDay, whyMessage, whyQuery } from "@/lib/rules"
 import { sameSecret } from "@/lib/signature"
-import { esc, reasonLink, sendMessage, siteUrl } from "@/lib/telegram"
+import { botUsername, esc, reasonLink, sendMessage, siteUrl, tg } from "@/lib/telegram"
 
 export const dynamic = "force-dynamic"
 
 interface Update {
   message?: { chat: { id: number; type: string }; from?: { username?: string }; text?: string }
+  inline_query?: { id: string; query: string }
 }
 
 const HELP = [
@@ -16,6 +18,7 @@ const HELP = [
   "",
   `Pick your reasons at ${siteUrl()}/dashboard, then press Connect Telegram on the Alerts page.`,
   "",
+  "/why NVDA shows the top live reason to hold NVIDIA, and what would prove it wrong",
   "/status lists your reasons and where each stands",
   "/stop stops all messages",
 ].join("\n")
@@ -25,10 +28,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 })
   }
   const update = (await req.json().catch(() => ({}))) as Update
+  if (update.inline_query) {
+    await answerInline(update.inline_query).catch((err: Error) => console.error("telegram inline", err.message))
+    return NextResponse.json({ ok: true })
+  }
   const msg = update.message
-  if (!msg?.text || msg.chat.type !== "private") return NextResponse.json({ ok: true })
+  if (!msg?.text) return NextResponse.json({ ok: true })
   const chatId = msg.chat.id
   const text = msg.text.trim()
+
+  // /why works in any chat the bot is in; everything else is about the person's own account, so private only
+  const why = text.match(/^\/why(?:@(\w+))?(?:\s|$)/i)
+  if (why) {
+    // in a group, a command addressed to another bot is not ours to answer
+    const addressee = why[1]?.toLowerCase()
+    if (!addressee || addressee === (await botUsername())?.toLowerCase()) {
+      await answerWhy(chatId, text).catch((err: Error) => console.error("telegram why", err.message))
+    }
+    return NextResponse.json({ ok: true })
+  }
+  if (msg.chat.type !== "private") return NextResponse.json({ ok: true })
   const sql = db()
 
   try {
@@ -69,6 +88,9 @@ export async function POST(req: Request) {
         )
         await sendMessage(chatId, ["<b>Your reasons</b>", "", ...lines].join("\n"))
       }
+    } else if (!text.startsWith("/") && whyQuery(text)) {
+      // a bare ticker in a private chat reads as /why
+      await answerWhy(chatId, text)
     } else {
       await sendMessage(chatId, HELP)
     }
@@ -76,4 +98,32 @@ export async function POST(req: Request) {
     console.error("telegram webhook", (err as Error).message)
   }
   return NextResponse.json({ ok: true })
+}
+
+async function answerWhy(chatId: number, text: string) {
+  const ticker = whyQuery(text)
+  if (!ticker) {
+    await sendMessage(chatId, "Send a ticker after /why, for example /why NVDA or /why BTC.")
+    return
+  }
+  const w = await whyFor(ticker)
+  await sendMessage(chatId, w ? whyMessage(w) : `Centaur does not list ${esc(ticker)}. Try the ticker the asset trades under.`)
+}
+
+/** `@bot NVDA` in any chat: one result that posts the same answer as /why. */
+async function answerInline(q: { id: string; query: string }) {
+  const ticker = whyQuery(q.query)
+  const w = ticker ? await whyFor(ticker) : null
+  const results = w
+    ? [
+        {
+          type: "article",
+          id: ticker,
+          title: `${w.asset.name}: ${w.thesis ? w.thesis.title : "no live reason today"}`,
+          description: w.thesis ? `Proven wrong if: ${w.thesis.wrongIf}` : "Traders with money in give no live reason today.",
+          input_message_content: { message_text: whyMessage(w), parse_mode: "HTML", link_preview_options: { is_disabled: true } },
+        },
+      ]
+    : []
+  await tg("answerInlineQuery", { inline_query_id: q.id, results, cache_time: 900 })
 }
