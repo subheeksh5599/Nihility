@@ -65,6 +65,9 @@ interface State {
   restoreKey: (key: string) => Promise<void>
 }
 
+/** Shown when this copy runs without a database: every read works, nothing can be saved. */
+export const READ_ONLY = "This copy runs without a database, so it is read-only: every reason, asset and trader page works, but holdings cannot be saved. Set DATABASE_URL to save them (README, Run it yourself)."
+
 let started = false
 let ready: Promise<void> | null = null
 let settingsChain: Promise<void> = Promise.resolve()
@@ -121,7 +124,8 @@ export const useNihility = create<State>((set, get) => {
         set({ key })
         await get().refresh()
       } catch (err) {
-        set({ error: (err as Error).message, loading: false })
+        const noDatabase = err instanceof ApiFail && err.code === "NO_DATABASE"
+        set({ error: noDatabase ? READ_ONLY : (err as Error).message, loading: false })
       }
       })()
       return ready

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { api, useNihility } from "@/lib/client/store"
+import { api, READ_ONLY, useNihility } from "@/lib/client/store"
 import { useRead } from "@/lib/client/use-read"
 import { formatDay, horizonLabel, rankReasons } from "@/lib/rules"
 import type { ReasonView, AssetView } from "@/lib/view-types"
@@ -371,7 +371,12 @@ export default function HoldingsPage() {
   return (
     <>
       <PageHeader title="Holdings" sentence="Add what you own, then pick the reason that is yours. Nihility follows that reason and tells you the day it ends." />
-      {error && <ErrorNote message={error} />}
+      {error &&
+        (error === READ_ONLY ? (
+          <p className="rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground">{error}</p>
+        ) : (
+          <ErrorNote message={error} />
+        ))}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Figure label="Holdings" value={profile ? profile.holdings.length : "–"} />
         <Figure label="Reasons you hold" value={profile ? adoptions.length : "–"} />
