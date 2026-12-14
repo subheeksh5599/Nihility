@@ -163,3 +163,10 @@ CREATE TABLE IF NOT EXISTS centaur_cache (
   fetched_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- v6: one rating per holder, target and day, so a tap cannot flood Centaur's feedback
+CREATE TABLE IF NOT EXISTS feedback_sent (
+  profile_id  text NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  target      text NOT NULL,           -- thesis:<id> or asset:<id>
+  day         date NOT NULL,
+  PRIMARY KEY (profile_id, target, day)
+);

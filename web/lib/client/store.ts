@@ -43,6 +43,8 @@ interface State {
   loading: boolean
   error: string | null
   busy: Record<string, boolean>
+  /** feedback targets (thesis:<id>, asset:<id>) Centaur has recorded from this holder today */
+  feedbackSent: Record<string, true>
   init: () => Promise<void>
   refresh: () => Promise<void>
   addHolding: (assetId: number) => Promise<void>
@@ -63,6 +65,7 @@ interface State {
   emailTest: () => Promise<void>
   deleteAll: () => Promise<void>
   restoreKey: (key: string) => Promise<void>
+  feedback: (f: { thesisId: number } | { assetId: number }, rating: "up" | "down", category?: string) => Promise<void>
 }
 
 /** Shown when this copy runs without a database: every read works, nothing can be saved. */
@@ -102,6 +105,7 @@ export const useNihility = create<State>((set, get) => {
     loading: true,
     error: null,
     busy: {},
+    feedbackSent: {},
 
     init() {
       if (started) return ready ?? Promise.resolve()
@@ -227,6 +231,19 @@ export const useNihility = create<State>((set, get) => {
       withBusy(`f:${traderId}`, async () => {
         set({ profile: await api<ProfileView>(`/api/me/follows?traderId=${traderId}`, { method: "DELETE", key: await keyReady() }) })
       }),
+
+    feedback: (f, rating, category) => {
+      const target = "thesisId" in f ? `thesis:${f.thesisId}` : `asset:${f.assetId}`
+      return withBusy(`fb:${target}`, async () => {
+        try {
+          await api("/api/me/feedback", { method: "POST", key: await keyReady(), body: JSON.stringify({ ...f, rating, category }) })
+        } catch (err) {
+          // already recorded today counts as sent, so the button settles instead of erroring again
+          if (!(err instanceof ApiFail && err.code === "ALREADY_SENT")) throw err
+        }
+        set((s) => ({ feedbackSent: { ...s.feedbackSent, [target]: true } }))
+      })
+    },
 
     setEmail: (email) =>
       withBusy("email", async () => {

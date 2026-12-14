@@ -146,6 +146,18 @@ export async function unfollow(id: string, traderId: number) {
   await db()`DELETE FROM follows WHERE profile_id = ${id} AND trader_id = ${traderId}`
 }
 
+/** Claim today's one rating of `target` for this holder; false when it was already sent today. */
+export async function claimFeedback(id: string, target: string): Promise<boolean> {
+  const rows = await db()`INSERT INTO feedback_sent (profile_id, target, day) VALUES (${id}, ${target}, (now() AT TIME ZONE 'UTC')::date)
+    ON CONFLICT DO NOTHING RETURNING target`
+  return rows.length > 0
+}
+
+/** Give the claim back when Centaur did not record the rating, so the holder can try again. */
+export async function releaseFeedback(id: string, target: string) {
+  await db()`DELETE FROM feedback_sent WHERE profile_id = ${id} AND target = ${target} AND day = (now() AT TIME ZONE 'UTC')::date`
+}
+
 /** Everything stored under this key, for download. */
 export async function exportData(id: string) {
   const sql = db()

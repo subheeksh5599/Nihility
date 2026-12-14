@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { AssetLogo, EndTag, ErrorNote, PageHeader, Panel, Rows, SideTag, Tag } from "@/components/dash/bits"
+import { MissingReason } from "@/components/dash/feedback"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -335,7 +336,10 @@ function HoldingRow({ h }: { h: { assetId: number; symbol: string; name: string;
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No live reasons on this holding today</p>
+            <div className="flex flex-col gap-1">
+              <p className="text-sm text-muted-foreground">No live reasons on this holding today</p>
+              <MissingReason assetId={h.assetId} />
+            </div>
           )}
           <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm">
             <span className="text-muted-foreground">

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNihility } from "@/lib/client/store"
+import { ReasonFeedback } from "@/components/dash/feedback"
 import { FollowButton } from "@/components/dash/follow"
 import { useRead } from "@/lib/client/use-read"
 import { endLabel, formatDay, horizonLabel } from "@/lib/rules"
@@ -252,6 +253,9 @@ export function ReasonView() {
                 )}
               </>
             )}
+            <div className="border-t pt-3">
+              <ReasonFeedback thesisId={t.id} />
+            </div>
           </Panel>
 
           <Panel title="Where its backers stand">

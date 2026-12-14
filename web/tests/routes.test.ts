@@ -15,6 +15,9 @@ const state = {
   events: new Set<string>(),
   notified: [] as string[],
   sql: [] as string[],
+  feedbackClaims: new Set<string>(),
+  feedbackSent: [] as unknown[],
+  feedbackFails: false,
 }
 const ASSETS: Record<number, { id: number; name: string; symbol: string; logoUrl: null; assetClass: string; resolvedAssetClass: string }> = {}
 for (const [id, symbol, name, cls] of [
@@ -37,6 +40,10 @@ vi.mock("@/lib/centaur/client", async (orig) => {
     searchAssets: vi.fn(async (q: string) => Object.values(ASSETS).filter((a) => a.name.toLowerCase().includes(q.toLowerCase()) || a.symbol === q.toUpperCase())),
     assetsByIds: vi.fn(async (ids: number[]) => ids.map((i) => ASSETS[i]).filter(Boolean)),
     traderStats: vi.fn(async (ids: number[]) => ids.filter((i) => i < 9000).map((i) => ({ traderId: i, source: { displayName: `Trader ${i}` } }))),
+    sendFeedback: vi.fn(async (f: unknown) => {
+      if (state.feedbackFails) throw new real.CentaurError(503, "DOWN", "Centaur is down")
+      state.feedbackSent.push(f)
+    }),
   }
 })
 
@@ -58,6 +65,12 @@ vi.mock("@/lib/store", () => ({
   }),
   follow: vi.fn(async (_id: string, traderId: number, traderName: string) => void state.follows.push({ traderId, traderName })),
   unfollow: vi.fn(async (_id: string, traderId: number) => void (state.follows = state.follows.filter((f) => f.traderId !== traderId))),
+  claimFeedback: vi.fn(async (_id: string, target: string) => {
+    if (state.feedbackClaims.has(target)) return false
+    state.feedbackClaims.add(target)
+    return true
+  }),
+  releaseFeedback: vi.fn(async (_id: string, target: string) => void state.feedbackClaims.delete(target)),
 }))
 
 vi.mock("@/lib/db", async (orig) => {
@@ -89,6 +102,7 @@ const { GET: searchGet } = await import("@/app/api/assets/search/route")
 const { GET: exploreGet } = await import("@/app/api/explore/route")
 const { POST: webhookPost } = await import("@/app/api/centaur/webhook/route")
 const { GET: cronGet } = await import("@/app/api/cron/daily/route")
+const { POST: feedbackPost } = await import("@/app/api/me/feedback/route")
 
 const req = (url: string, init: RequestInit & { key?: string | null } = {}) => {
   const headers = new Headers(init.headers)
@@ -105,6 +119,9 @@ beforeEach(() => {
   state.events.clear()
   state.notified = []
   state.sql = []
+  state.feedbackClaims.clear()
+  state.feedbackSent = []
+  state.feedbackFails = false
   pending.length = 0
 })
 
@@ -219,6 +236,47 @@ describe("/api/me/follows", () => {
   it("caps follows at 20", async () => {
     for (let i = 0; i < 20; i++) state.follows.push({ traderId: i, traderName: `T${i}` })
     expect((await body(await followPost(req("/x", { method: "POST", body: JSON.stringify({ traderId: 77 }) })))).json.code).toBe("TOO_MANY")
+  })
+})
+
+// ---- feedback to Centaur ---------------------------------------------------
+describe("POST /api/me/feedback", () => {
+  const send = (b: unknown) => feedbackPost(req("/x", { method: "POST", body: JSON.stringify(b) })).then(body)
+  it("passes a rating on a reason to Centaur, once a day", async () => {
+    expect((await send({ thesisId: 7251, rating: "down", category: "stale" })).json).toEqual({ recorded: true })
+    expect(state.feedbackSent).toEqual([{ thesisId: 7251, rating: "down", category: "stale" }])
+    const again = await send({ thesisId: 7251, rating: "up" })
+    expect([again.status, again.json.code]).toEqual([429, "ALREADY_SENT"])
+    expect(state.feedbackSent.length).toBe(1)
+  })
+  it("reports a missing reason only on a holding, and only as missing", async () => {
+    expect((await send({ assetId: 822, rating: "down", category: "missing_thesis" })).json.code).toBe("NOT_HELD")
+    state.holdings.push({ assetId: 822, symbol: "NVDA", name: "NVIDIA", logoUrl: null })
+    expect((await send({ assetId: 822, rating: "up" })).json.code).toBe("BAD_RATING")
+    expect((await send({ assetId: 822, rating: "down", category: "missing_thesis" })).json).toEqual({ recorded: true })
+    expect(state.feedbackSent).toEqual([{ assetId: 822, rating: "down", category: "missing_thesis" }])
+  })
+  it.each([
+    [{ rating: "up" }, "BAD_TARGET"],
+    [{ thesisId: 1, assetId: 1, rating: "up" }, "BAD_TARGET"],
+    [{ thesisId: "7251", rating: "up" }, "BAD_TARGET"],
+    [{ thesisId: 1.5, rating: "up" }, "BAD_TARGET"],
+    [{ thesisId: 0, rating: "up" }, "BAD_TARGET"],
+    [{ thesisId: 1, rating: "meh" }, "BAD_RATING"],
+    [{ thesisId: 1, rating: "down", category: "spam" }, "BAD_CATEGORY"],
+    [{ thesisId: 1, rating: "down", category: "missing_thesis" }, "BAD_CATEGORY"],
+  ])("refuses %j with %s and sends nothing", async (b, code) => {
+    expect((await send(b)).json.code).toBe(code)
+    expect(state.feedbackSent).toEqual([])
+  })
+  it("gives the day's claim back when Centaur does not record it", async () => {
+    state.feedbackFails = true
+    expect((await send({ thesisId: 9, rating: "up" })).status).toBe(502)
+    state.feedbackFails = false
+    expect((await send({ thesisId: 9, rating: "up" })).json).toEqual({ recorded: true })
+  })
+  it("needs the browser key", async () => {
+    expect((await feedbackPost(req("/x", { method: "POST", body: "{}", key: null }))).status).toBe(401)
   })
 })
 
