@@ -1,10 +1,11 @@
-"""Firefox (Zen's engine) walk of the live site: landing links, docs, dashboard flow. Exits non-zero on any failed step."""
-import sys, time
+"""Firefox walk of the live site: landing links, docs, dashboard flow. Exits non-zero on any failed step."""
+import os, sys, tempfile, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 B = sys.argv[1] if len(sys.argv) > 1 else "https://nihility-app.vercel.app"
-OUT = Path("/Users/subheeksh/.hermes/work/nihility-site/_ref/ff-e2e"); OUT.mkdir(parents=True, exist_ok=True)
+# screenshots of a failed step land here; set E2E_OUT to keep them somewhere else
+OUT = Path(os.environ.get("E2E_OUT", Path(tempfile.gettempdir()) / "nihility-e2e")); OUT.mkdir(parents=True, exist_ok=True)
 errors, steps = [], []
 
 def step(name):

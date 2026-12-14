@@ -94,12 +94,12 @@ beforeEach(() => {
   subs.clear()
   brevo = { status: 201, body: { messageId: "<m1@brevo>" } }
   process.env.BREVO_API_KEY = "xkeysib-test"
-  process.env.EMAIL_FROM = "subheeksh@proton.me"
+  process.env.EMAIL_FROM = "sender@example.org"
   delete process.env.TELEGRAM_BOT_TOKEN
 })
 
 describe("email helpers", () => {
-  it.each(["a@b.co", "first.last+tag@sub.example.org", "subheeksh@proton.me"])("accepts %s", (v) => expect(email.isEmail(v)).toBe(true))
+  it.each(["a@b.co", "first.last+tag@sub.example.org", "sender@example.org"])("accepts %s", (v) => expect(email.isEmail(v)).toBe(true))
   it.each(["", "a@b", "a b@c.com", "<a@b.com>", "a@b.c", 42, `${"a".repeat(250)}@b.com`])("refuses %j", (v) => expect(email.isEmail(v)).toBe(false))
 
   it("turns Telegram HTML into an email body and plain text", () => {
@@ -121,8 +121,8 @@ describe("sendEmail (Brevo)", () => {
     expect(calls[0].url).toBe("https://api.brevo.com/v3/smtp/email")
     expect((calls[0].init.headers as Record<string, string>)["api-key"]).toBe("xkeysib-test")
     const b = brevoBody()
-    expect(b.sender).toEqual({ name: "Nihility", email: "subheeksh@proton.me" })
-    expect(b.replyTo).toEqual({ email: "subheeksh@proton.me" })
+    expect(b.sender).toEqual({ name: "Nihility", email: "sender@example.org" })
+    expect(b.replyTo).toEqual({ email: "sender@example.org" })
     expect(b.to).toEqual([{ email: "a@b.co" }])
     expect(b.subject).toBe("S")
     expect(b.htmlContent).toContain("<b>x</b>")
@@ -178,11 +178,11 @@ describe("email routes", () => {
   const put = (b: unknown) => emailPut(req("/api/me/email", { method: "PUT", body: JSON.stringify(b) }))
 
   it("sets an address and mails a confirmation link, then the link confirms it", async () => {
-    const r = await put({ email: " subheeksh@proton.me " })
+    const r = await put({ email: " sender@example.org " })
     expect(r.status).toBe(200)
-    expect((await r.json()).email).toMatchObject({ address: "subheeksh@proton.me", confirmed: false })
+    expect((await r.json()).email).toMatchObject({ address: "sender@example.org", confirmed: false })
     const b = brevoBody()
-    expect(b.to).toEqual([{ email: "subheeksh@proton.me" }])
+    expect(b.to).toEqual([{ email: "sender@example.org" }])
     const link = /https:\/\/nihility\.test\/api\/email\/confirm\?t=([A-Za-z0-9_-]{43})/.exec(b.textContent)!
     expect(link).not.toBeNull()
     const c = await confirmGet(new Request(link[0]))
