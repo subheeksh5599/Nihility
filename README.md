@@ -498,9 +498,12 @@ sequenceDiagram
 - **Trap: a digest with nothing new is spam.** The first version sent every holder a list of their
   reasons every morning, and running the job twice sent it twice. Now ends are instant, everything
   else waits for one round-up at the holder's own hour, a round-up with nothing new is not sent, and
-  each holder gets at most one a day. Vercel's free plan runs a cron only once a day, so an hourly
-  GitHub Actions schedule calls the sender, which checks "hour reached and not yet sent today"
-  rather than "this exact hour", so a late run still delivers and a repeated run sends nothing.
+  each holder gets at most one a day. Vercel's free plan runs each cron only once a day, so 24 daily
+  crons, one per hour, call the sender, which checks "hour reached and not yet sent today" rather
+  than "this exact hour", so a late run still delivers and a repeated run sends nothing.
+- **Trap: a schedule that skipped 23 hours.** The hourly trigger first ran on GitHub Actions. Its
+  log showed one scheduled run in a day: GitHub throttles schedules on quiet repositories. The 24
+  Vercel crons now carry it, and the GitHub schedule stays as a backup.
 - **Backers leaving has two floors.** A quarter of holders gone is meaningful on a reason with
   eight; one of four leaving is noise. It needs both a 25% drop and at least two traders.
 - **Trap: an alert named for what we hoped it did.** It shipped as an "early warning" that came
@@ -559,8 +562,8 @@ sequenceDiagram
 - **Reasons can reopen.** Centaur recomputes daily; Nihility says "ended as of <date>".
 - **Daily, not live.** Theses, snapshots, backers leaving and followed moves are read once a day and
   wait for the holder's hour. Only ends arrive the moment Centaur sends them.
-- **The round-up hour is approximate.** The hourly trigger runs on GitHub Actions, whose schedules
-  can start a few minutes late; a late run still delivers, just after the hour.
+- **The round-up hour is approximate.** Vercel's free plan starts a cron somewhere within its hour;
+  a late run still delivers, just after the hour.
 - **History is partial before launch.** The detail read returns a subset of each backer's reasons
   (83 of 128 for the sample thesis), so the backfilled timeline is a lower bound.
 - **Prices are Centaur's marks.** The price panel reads the mark on traders' open positions; an asset
@@ -582,7 +585,7 @@ sequenceDiagram
 | State | Zustand in the browser |
 | Data | Centaur API v2 (REST and webhooks) |
 | Storage | Postgres (Neon serverless driver) |
-| Jobs | Vercel Cron once a day (the read); GitHub Actions every hour (round-ups) |
+| Jobs | Vercel Cron: the daily read, and 24 daily crons for round-ups (one per hour); GitHub Actions hourly as a backup |
 | Delivery | Telegram Bot API |
 | Tests | Vitest (unit, route, contract), Playwright on Firefox (browser walks), Python `unittest` (day-one checks) |
 | Hosting | Vercel |
@@ -655,7 +658,7 @@ Telegram, email, the Centaur webhook and the jobs each switch on with their vari
 | `CENTAUR_WEBHOOK_SECRET` | the webhook | `CENTAUR_WEBHOOK_SECRET_PREVIOUS` is also accepted during a rotation |
 | `CRON_SECRET` | the daily job | sent by Vercel Cron as a bearer |
 | `TELEGRAM_BOT_TOKEN` | the bot | |
-| `CRON_SECRET` (GitHub Actions secret) | `.github/workflows/hourly.yml` | the same value, so the hourly schedule can call `/api/cron/hourly` |
+| `CRON_SECRET` (GitHub Actions secret) | `.github/workflows/hourly.yml` | the same value, so the backup hourly schedule can call `/api/cron/hourly` |
 | `TELEGRAM_WEBHOOK_SECRET` | the bot's webhook | Telegram sends it as a header |
 | `NIHILITY_SITE_URL` | links in messages and share cards | `https://nihility-app.vercel.app` in production |
 | `BREVO_API_KEY`, `EMAIL_FROM` | email alerts (Brevo, verified sender) | unset: the Email panel stays hidden and nothing is sent |
