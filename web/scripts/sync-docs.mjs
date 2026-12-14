@@ -11,6 +11,7 @@ const DOCS = {
   pitch: "docs/PITCH.md",
   design: "docs/DESIGN.md",
   evidence: "docs/EVIDENCE.md",
+  backtest: "docs/BACKTEST.md",
   build: "docs/BUILD.md",
   checks: "experiments/README.md",
   license: "LICENSE",
