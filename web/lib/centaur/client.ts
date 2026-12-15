@@ -107,8 +107,9 @@ async function recall<T>(id: string): Promise<{ data: T; at: string } | undefine
   }
 }
 
+/** An hour, not a day: Centaur retires and reclassifies assets, and a day-old list offers ones that no longer exist. */
 export async function searchAssets(search: string): Promise<Asset[]> {
-  const data = await centaurGet<{ results: Asset[] }>("/assets", { search, limit: 8 }, 86400)
+  const data = await centaurGet<{ results: Asset[] }>("/assets", { search, limit: 8 }, 3600)
   return data.results ?? []
 }
 
