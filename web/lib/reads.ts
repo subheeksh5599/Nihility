@@ -115,7 +115,7 @@ export async function reasonView(thesisId: number): Promise<ReasonView> {
   }
 }
 
-export const DEFAULT_SCOREBOARD_ASSETS = [1, 822, 839, 86]
+export const DEFAULT_SCOREBOARD_ASSETS = [1, 822, 839, 2047]
 
 /** Scoreboard over the reasons that ended in the last 30 days on the given assets. */
 export async function scoreboard(assetIds: number[]) {

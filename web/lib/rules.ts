@@ -229,7 +229,7 @@ export function weakening(before: number | null | undefined, now: number): boole
 /**
  * Funds and quote symbols that track an asset Centaur already lists, so pasting VOO
  * follows the S&P 500's reasons. Asset ids are Centaur's: 839 S&P 500, 848 QQQ (Nasdaq 100),
- * 836 Russell 2000, 86 gold, 723 silver, 1 bitcoin, 10 ether.
+ * 836 Russell 2000, 2047 gold, 723 silver, 1 bitcoin, 10 ether.
  */
 export const TRACKS: Record<string, { assetId: number; tracks: string }> = {
   VOO: { assetId: 839, tracks: "S&P 500" },
@@ -243,10 +243,10 @@ export const TRACKS: Record<string, { assetId: number; tracks: string }> = {
   NAS100: { assetId: 848, tracks: "Nasdaq 100" },
   IWM: { assetId: 836, tracks: "Russell 2000" },
   RUT: { assetId: 836, tracks: "Russell 2000" },
-  GLD: { assetId: 86, tracks: "gold" },
-  IAU: { assetId: 86, tracks: "gold" },
-  GLDM: { assetId: 86, tracks: "gold" },
-  XAUUSD: { assetId: 86, tracks: "gold" },
+  GLD: { assetId: 2047, tracks: "gold" },
+  IAU: { assetId: 2047, tracks: "gold" },
+  GLDM: { assetId: 2047, tracks: "gold" },
+  XAUUSD: { assetId: 2047, tracks: "gold" },
   XAGUSD: { assetId: 723, tracks: "silver" },
   IBIT: { assetId: 1, tracks: "bitcoin" },
   FBTC: { assetId: 1, tracks: "bitcoin" },

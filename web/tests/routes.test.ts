@@ -24,7 +24,7 @@ for (const [id, symbol, name, cls] of [
   [1, "BTC", "Bitcoin", "crypto"],
   [822, "NVDA", "NVIDIA", "stocks"],
   [839, "SP500", "S&P 500", "indices"],
-  [86, "PAXG", "Gold", "commodities"],
+  [2047, "XAU", "Gold", "commodities"],
 ] as const)
   ASSETS[id] = { id, name, symbol, logoUrl: null, assetClass: cls, resolvedAssetClass: cls }
 
@@ -130,7 +130,7 @@ describe("POST /api/me/holdings/import", () => {
   it("adds listed tickers and reads fund tickers as the asset they track", async () => {
     const r = await body(await importPost(req("/api/me/holdings/import", { method: "POST", body: JSON.stringify({ text: "NVDA, VOO, GLD, ZZZZ" }) })))
     expect(r.status).toBe(200)
-    expect(r.json.added).toEqual(["NVDA", "SP500", "PAXG"])
+    expect(r.json.added).toEqual(["NVDA", "SP500", "XAU"])
     expect(r.json.viaFund).toEqual(["VOO as the S&P 500", "GLD as the gold"])
     expect(r.json.unmatched).toEqual(["ZZZZ"])
   })
