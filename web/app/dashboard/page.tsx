@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { AssetLogo, EndTag, ErrorNote, PageHeader, Panel, Rows, SideTag, Tag } from "@/components/dash/bits"
+import { AlertPreview } from "@/components/dash/alert-preview"
 import { MissingReason } from "@/components/dash/feedback"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -404,7 +405,10 @@ export default function HoldingsPage() {
         </div>
         <Panel title="Your reasons" className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
           {adoptions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None yet. Open a holding and press “This is why I hold” on the reason that matches yours.</p>
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground">None yet. Open a holding and press “This is why I hold” on the reason that matches yours.</p>
+              <AlertPreview />
+            </div>
           ) : (
             <ul className="flex flex-col gap-4">
               {adoptions.map((a) => (
