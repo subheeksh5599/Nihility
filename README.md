@@ -9,7 +9,7 @@
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Email](https://img.shields.io/badge/email-alerts%20live-2ecc71)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/tests-179%20unit%20%2B%2012%20contract%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/tests-186%20unit%20%2B%2012%20contract%20passing-2ecc71)
 ![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -33,10 +33,15 @@
 > received an end alert through the signed webhook path. Email alerts are live too: a real inbox has
 > received the confirmation, a test and a round-up, and the one-click unsubscribe stops them.
 
+**A feed of traders' calls is something you have to keep opening. Nihility watches the one reason
+you hold and messages you the day it ends.**
+
 Type what you own. Nihility shows the reasons traders with real money in give for holding it or
 betting against it: what must be true, what would prove it wrong, how many back it and who is still
-in. Tap the reason that is yours, and Nihility tells you the day it is proven wrong, with the
-sources. You never write a word, and no model ever decides your reason broke.
+in. Tap the reason that is yours, and Nihility tells you the day it is proven wrong, on Telegram or
+email, with the sources. You never write a word, and no model ever decides your reason broke. The
+one alert we built that claimed to predict an end, we [backtested](docs/BACKTEST.md), found wanting,
+and renamed for what it measures.
 
 ```
 A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
@@ -49,6 +54,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Landing | Live | [nihility-app.vercel.app](https://nihility-app.vercel.app) |
 | Demo video | Live | [2:30 on YouTube](https://youtu.be/s7Vz1dB6mYY); the clicks and narration are in [demo/CLICKS.md](demo/CLICKS.md) |
 | Holdings: search, add, top live reason per holding | Live | `/dashboard`, reads `GET /v2/assets` and `/v2/assets/{id}/theses` through the server |
+| What you would get, before you hold a reason | Live | a holder with no reason yet sees the newest real end alert exactly as the bot sent it (the same `messageFor`), read from the record of ends Centaur's webhook delivered |
 | Reason card: must be true, proven wrong if, time frame, backers with 30-day record, the other side, timeline | Live | `/dashboard/reason/{id}` |
 | "This is why I hold" | Live | saved server-side under a hashed browser key; survives reloads and other devices with the key |
 | Ended view and the still-holding split | Live | for Bitcoin on 12 Dec 2026 the app shows 10 invalidated reasons, 61 still holding, 22 with no live reason; `experiments/centaur.py` gives the same 10 / 61 / 22 |
@@ -385,6 +391,7 @@ sequenceDiagram
 | `/api/me/adoptions` | POST, DELETE | "This is why I hold" |
 | `/api/me/notes`, `/api/me/settings`, `/api/me/follows` | PUT, POST, DELETE | own reason, alert settings, followed traders |
 | `/api/me/telegram`, `/api/me/telegram/test` | POST, DELETE | link code for the bot; a test message, one a minute |
+| `/api/alert-preview` | GET | the newest real end alert, written by the bot's own message function, for the Holdings page |
 | `/api/me/feedback` | POST | a holder's rating of a reason, or a missing reason on a holding, passed to Centaur; one per target a day |
 | `/api/me/export` | GET, DELETE | download everything; delete everything |
 | `/api/centaur/webhook` | POST | signed `thesis.ended` deliveries |
@@ -423,6 +430,8 @@ sequenceDiagram
 | A stale answer never reaches the daily job | `web/lib/centaur/client.ts` | `a fresh read (the daily job) never falls back and is never kept` |
 | A bad request still fails, even with an answer kept | `web/lib/centaur/client.ts` | `still fails on a bad request, even with an answer kept` |
 | Feedback reaches Centaur once per target a day | `web/app/api/me/feedback/route.ts` | `passes a rating on a reason to Centaur, once a day` |
+| The sample alert is the bot's own message for a real end, escaped | `web/app/api/alert-preview/route.ts` | `is the bot's own message for the newest real end, escaped` |
+| A sample alert renders without injected HTML | `web/lib/tg-parts.ts` | `keeps anything that is not a bold or an http(s) link as plain text` |
 | The bot answers only its own commands in a group | `web/app/api/telegram/webhook/route.ts` | `answers /why in a group, addressed to us or to nobody, and stays out of other bots' commands` |
 | Nothing but an end goes out before the holder's hour | `web/lib/alerts.ts` | `sends nothing at once: a warning waits for the holder's own hour` |
 | A quiet day sends nothing | `web/lib/alerts.ts` | `sends nothing on a day with nothing new, and does not try again later that day` |
@@ -637,7 +646,7 @@ Telegram, email, the Centaur webhook and the jobs each switch on with their vari
 
 | Command | What it runs |
 |---|---|
-| `npm test` | 179 unit and route tests (the 12 contract tests skip without a key) |
+| `npm test` | 186 unit and route tests (the 12 contract tests skip without a key) |
 | `npm run test:contract` | 12 checks against the live Centaur API, including the bot's lookup (needs `CENTAUR_API_KEY`) |
 | `npm run typecheck` | strict TypeScript over the whole app |
 | `npm run build` | the production build |
@@ -693,7 +702,8 @@ signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/verc
 | Backtest: spans from events, holders per read, the replay, the summary | `web/tests/backtest.test.ts` | 14 |
 | Centaur's last good answer: kept, served on refusal or outage, never to the daily job | `web/tests/centaur-cache.test.ts` | 11 |
 | Telegram webhook: /why in private and groups, inline lookups, account commands kept private | `web/tests/telegram-webhook.test.ts` | 8 |
-| **Unit and route total** | | **179** |
+| The sample alert on Holdings: the bot's own message, parsed without injecting HTML | `web/tests/alert-preview.test.ts`, `web/tests/tg-parts.test.ts` | 7 |
+| **Unit and route total** | | **186** |
 | Contract tests against the live Centaur API | `web/tests/contract/centaur.contract.test.ts` | 9 |
 | The bot's /why lookup against the live API: a stock, a fund, an unknown ticker | `web/tests/contract/lookup.contract.test.ts` | 3 |
 | Day-one data checks | `experiments/test_day_one.py` | 4 |

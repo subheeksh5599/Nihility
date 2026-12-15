@@ -2,6 +2,9 @@
 
 ## In one sentence
 
+A feed of traders' calls is something you have to keep opening; Nihility watches the one reason you
+hold and messages you the day it ends.
+
 Type what you own; Nihility shows the reasons traders with real money in give for holding it or
 betting against it, lets you mark the one that is yours, and tells you the day it is proven wrong,
 with the sources.
