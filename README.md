@@ -360,7 +360,7 @@ sequenceDiagram
 
 | Part | File | Job |
 |---|---|---|
-| Centaur client | `web/lib/centaur/client.ts` | typed reads; cached an hour (a day for asset names); keeps the last good answer and serves it when Centaur refuses or fails; the key never leaves the server |
+| Centaur client | `web/lib/centaur/client.ts` | typed reads; cached an hour (a day for an asset's own name); keeps the last good answer and serves it when Centaur refuses or fails; the key never leaves the server |
 | Rules | `web/lib/rules.ts` | every decision as a pure function: split, backers leaving, time frames, scoreboard, ticker parsing, fund aliases, the /why answer |
 | Backtest | `web/lib/backtest.ts` | rebuilds who held a reason's side at each daily read from trade events, and replays the alert rule |
 | Lookup | `web/lib/lookup.ts` | a ticker to an asset and its top live reason, for the bot |
@@ -524,6 +524,10 @@ sequenceDiagram
 - **Trap: the backtest found zero reasons.** Its first run finished cleanly with nothing in it: the
   per-asset reasons read names the asset once at the top, not on each reason, so every reason had
   no asset. The script now stops with an error when it finds nothing to replay.
+- **Trap: an asset that Centaur retired.** On 15 Dec 2026 Centaur dropped asset 86 (the gold token
+  our gold funds pointed at) and listed gold as asset 2047. A search cached for a day still offered
+  the old one, and adding it failed with "No asset with that id". The live contract test caught
+  the funds; they now point at 2047, and search results are cached for an hour, not a day.
 - **Trap: inline lookups that could never arrive.** The bot's webhook was registered for
   `message` updates only, so Telegram would have dropped every inline query. `inline_query` is in
   the list now.
