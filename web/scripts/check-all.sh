@@ -10,7 +10,7 @@ echo "== typecheck"; npx tsc --noEmit -p tsconfig.json && echo clean
 echo "== unit";     npx vitest run 2>&1 | grep -E "Tests |×"
 echo "== contract"; npm run -s test:contract 2>&1 | grep -E "Tests |×"
 echo "== pages";    for p in / /dashboard /dashboard/explore /dashboard/ended /dashboard/scoreboard /dashboard/alerts /dashboard/record /dashboard/trader/2281 /dashboard/asset/822 /dashboard/reason/1344 /docs/pitch /docs/build /docs/backtest /email/unsubscribe /manifest.webmanifest /dashboard/reason/1344/opengraph-image; do curl -s -o /dev/null -w "%{http_code} $p\n" "$P$p"; done | sort | uniq -c | awk '{print $2, $3}' | grep -v "^200" || echo "all 200"
-echo "== api";      for p in /api/status /api/explore "/api/explore?state=moving" /api/scoreboard /api/traders/2281 /api/assets/822 "/api/assets/search?q=voo" /api/record; do curl -s -o /dev/null -w "%{http_code} $p\n" "$P$p"; done | grep -v "^200" || echo "all 200"
+echo "== api";      for p in /api/status /api/explore "/api/explore?state=moving" /api/scoreboard /api/traders/2281 /api/assets/822 "/api/assets/search?q=voo" /api/record /api/alert-preview; do curl -s -o /dev/null -w "%{http_code} $p\n" "$P$p"; done | grep -v "^200" || echo "all 200"
 echo "== guards";   curl -s -o /dev/null -w "cron no auth %{http_code}\n" $P/api/cron/daily; curl -s -o /dev/null -w "webhook unsigned %{http_code}\n" -XPOST $P/api/centaur/webhook -d '{}'; curl -s -o /dev/null -w "telegram no secret %{http_code}\n" -XPOST $P/api/telegram/webhook -d '{}'; curl -s -o /dev/null -w "me no key %{http_code}\n" $P/api/me
 # secret values (never names, which the copy may mention): key prefixes, the bot token, the database host
 TG_PREFIX=$(grep '^TELEGRAM_BOT_TOKEN=' .env.local | cut -d= -f2- | cut -c1-12)
