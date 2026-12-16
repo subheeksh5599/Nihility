@@ -18,6 +18,8 @@ const HELP = [
   "",
   `Pick your reasons at ${siteUrl()}/dashboard, then press Connect Telegram on the Alerts page.`,
   "",
+  `Check an account: paste a trader's X handle at ${siteUrl()}/dashboard/check to see which of their reasons were proven wrong, and what they kept holding anyway.`,
+  "",
   "/why NVDA shows the top live reason to hold NVIDIA, and what would prove it wrong",
   "/status lists your reasons and where each stands",
   "/stop stops all messages",
