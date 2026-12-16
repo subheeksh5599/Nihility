@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 
 import { AssetLogo, ErrorNote, PageHeader, Panel, Rows, SideTag } from "@/components/dash/bits"
 import { FollowButton } from "@/components/dash/follow"
+import { TraderReasons } from "@/components/dash/trader-reasons"
 import { money, pctSigned } from "@/components/dash/price"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useRead } from "@/lib/client/use-read"
@@ -56,6 +57,8 @@ export default function TraderPage() {
         <Stat label="Last 7 days" win={t.windows.d7.winRate} median={t.windows.d7.median} n={t.windows.d7.positions} />
         <Stat label="Last 30 days" win={t.windows.d30.winRate} median={t.windows.d30.median} n={t.windows.d30.positions} />
       </section>
+
+      <TraderReasons traderId={t.traderId} label={t.handle ? `@${t.handle}` : t.name} />
 
       <Panel title={`Open now (${t.open.length})`}>
         {t.open.length === 0 ? (
