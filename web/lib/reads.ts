@@ -1,8 +1,8 @@
 import "server-only"
 
-import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderOpenPositions, traderRecentEvents, traderStats, trending } from "./centaur/client"
+import { assetsByIds, assetTheses, getAsset, openPositions, positioning, thesisDetail, topTheses, traderOpenPositions, traderRecentEvents, traderStats, traderViews, trending } from "./centaur/client"
 import type { Thesis } from "./centaur/types"
-import { liveCountingBySide, priceSummary, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, voicesPerMonth } from "./rules"
+import { liveCountingBySide, pickScanAssets, priceSummary, SCOREBOARD_MIN_SAMPLE, stillHoldingSplit, tallyScoreboard, traderReasonSummary, voicesPerMonth, type TraderReasonRow } from "./rules"
 import type { AssetView, BackerRow, ReasonView, SplitRow } from "./view-types"
 
 export async function assetView(assetId: number): Promise<AssetView | null> {
@@ -182,5 +182,94 @@ export async function traderView(traderId: number) {
       .map((o) => ({ id: o.id, asset: byId.get(o.assetId) ?? null, direction: o.direction, openAt: o.openAt, openPrice: o.openPrice, currentPrice: o.currentPrice, ret: o.currentReturnPercentage, quote: o.quoteSymbol }))
       .sort((a, b) => b.openAt.localeCompare(a.openAt)),
     moves: events.slice(0, 40).map((e) => ({ id: e.id, type: e.type, direction: e.direction, price: e.price, quote: e.quoteSymbol, at: e.timeOfEvent, asset: byId.get(e.assetId) ?? null })),
+  }
+}
+
+/** Run `fn` over `items` with at most `n` in flight, keeping order. Centaur allows bursts, not floods. */
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++
+        out[i] = await fn(items[i])
+      }
+    })
+  )
+  return out
+}
+
+export const SCAN_ASSETS = 6
+export const SCAN_LIVE = 10
+
+/**
+ * One trader's reasons. Centaur has no "theses by trader" read, so this scans the assets the trader
+ * holds or posted on lately (at most 6), reads each asset's top 10 live reasons and every reason that
+ * ended in the last 30 days, and keeps the ones that list this trader as a backer. Counts are "at least": a reason
+ * outside the scanned assets, or past the first 50 backers, is not seen.
+ */
+export async function traderReasons(traderId: number) {
+  const [open, views] = await Promise.all([traderOpenPositions(traderId).catch(() => []), traderViews(traderId).catch(() => [])])
+  const assetIds = pickScanAssets(open, views, SCAN_ASSETS)
+  let unreadLists = 0
+  const listOf = (assetId: number, ended: boolean) =>
+    assetTheses(assetId, ended)
+      .catch(() => assetTheses(assetId, ended))
+      .catch(() => {
+        unreadLists += 1
+        return null
+      })
+  const perAsset = await pool(assetIds, 4, async (assetId) => {
+    const [live, ended] = await Promise.all([listOf(assetId, false), listOf(assetId, true)])
+    // every ended reason Centaur lists (its last 30 days), but only the top live ones: a cap on the
+    // ended list would drop older endings as new ones arrive, and the counts would drift day to day
+    const standard = (l: typeof live) => (l?.theses ?? []).filter((t) => t.kind === "standard")
+    return [...standard(live).slice(0, SCAN_LIVE), ...standard(ended)].map((t) => ({ assetId, t }))
+  })
+  const candidates = perAsset.flat()
+  let unread = 0
+  const found = await pool(candidates, 6, async ({ assetId, t }): Promise<TraderReasonRow | null> => {
+    // one retry: a dropped read would silently shrink the counts, so a miss is counted and shown
+    const d = await thesisDetail(t.id).catch(() => thesisDetail(t.id)).catch((err: Error) => {
+      unread += 1
+      console.warn(`trader ${traderId}: reason ${t.id} unread: ${err.message}`)
+      return null
+    })
+    const b = d?.backers.items.find((x) => x.traderId === traderId)
+    if (!d || !b) return null
+    const th = d.thesis
+    return {
+      thesisId: t.id,
+      assetId,
+      title: th.title,
+      side: th.side,
+      horizon: th.horizon,
+      wrongIf: th.wrongIf,
+      backerCount: th.backerCount,
+      endReason: th.end?.reason ?? null,
+      endAt: th.end?.at ?? null,
+      holding: b.holding?.direction ?? null,
+      counts: b.counts,
+      lastVoicedAt: b.lastVoicedAt,
+    }
+  })
+  const rows = found.filter((r): r is TraderReasonRow => r !== null)
+  const summary = traderReasonSummary(rows)
+  const assets = await assetsByIds([...new Set(rows.map((r) => r.assetId))])
+  const byId = new Map(assets.map((a) => [a.id, { id: a.id, name: a.name, symbol: a.symbol, logoUrl: a.logoUrl }]))
+  const withAsset = (r: TraderReasonRow) => ({ ...r, asset: byId.get(r.assetId) ?? null })
+  return {
+    traderId,
+    scannedAssets: assetIds.length,
+    scannedReasons: candidates.length,
+    /** Reasons Centaur did not answer for, even after a retry. Non-zero means the counts are short. */
+    unread: unread + unreadLists,
+    live: summary.live.map(withAsset),
+    ended: summary.ended.map(withAsset),
+    provenWrong: summary.provenWrong,
+    stillHolding: summary.stillHolding,
+    stillHoldingNoLiveReason: summary.stillHoldingNoLiveReason,
+    noLiveReasonIds: summary.noLiveReasonIds,
   }
 }

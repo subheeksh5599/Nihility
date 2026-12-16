@@ -119,3 +119,6 @@ export interface ScoreboardView {
 export type ExploreRow = Thesis & { assetId: number; asset: { id: number; name: string; symbol: string; logoUrl: string | null } | null }
 
 export type TraderView = NonNullable<Awaited<ReturnType<typeof import("./reads").traderView>>>
+
+export type TraderReasonsView = Awaited<ReturnType<typeof import("./reads").traderReasons>>
+export type TraderHitView = { id: number; name: string; handle: string | null; avatarUrl: string | null; audience: number | null; platform: string | null }
