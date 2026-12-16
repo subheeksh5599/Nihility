@@ -412,3 +412,78 @@ export function whyQuery(text: string): string | null {
     .toUpperCase()
   return /^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(q) ? q : null
 }
+
+// ---- Check an account ------------------------------------------------------
+
+/**
+ * What someone typed to find a trader: "@PeterLBrandt", "x.com/PeterLBrandt", a profile URL or a
+ * plain name. Returns the search text for Centaur's trader directory, or null when nothing usable.
+ */
+export function traderQuery(input: string): string | null {
+  let s = input.trim()
+  const url = s.match(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i)
+  if (url) return url[1]
+  s = s.replace(/^@/, "").replace(/\s+/g, " ")
+  if (s.length < 2 || s.length > 40) return null
+  if (!/^[\p{L}\p{N}_ .'-]+$/u.test(s)) return null
+  return s
+}
+
+/**
+ * Centaur has no "reasons by trader" read, so the assets to scan are picked from what the trader
+ * holds now (weighted 5) and what they posted views on lately (1 each). Most-weighted first.
+ */
+export function pickScanAssets(open: { assetId: number }[], views: { assetId: number }[], max = 6): number[] {
+  const weight = new Map<number, number>()
+  for (const o of open) weight.set(o.assetId, (weight.get(o.assetId) ?? 0) + 5)
+  for (const v of views) weight.set(v.assetId, (weight.get(v.assetId) ?? 0) + 1)
+  return [...weight.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, max).map(([id]) => id)
+}
+
+export interface TraderReasonRow {
+  thesisId: number
+  assetId: number
+  title: string
+  side: Side
+  horizon: string
+  wrongIf: string
+  backerCount: number
+  endReason: string | null
+  endAt: string | null
+  /** The trader's own position on this asset now, as Centaur lists it on the backer row. */
+  holding: "long" | "short" | null
+  /** Whether the trader still counts toward the thesis (Centaur drops backers who flip or exit). */
+  counts: boolean
+  lastVoicedAt: string | null
+}
+
+export interface TraderReasonSummary {
+  live: TraderReasonRow[]
+  ended: TraderReasonRow[]
+  provenWrong: number
+  /** Proven wrong, and the trader still holds the side it argued. */
+  stillHolding: number
+  /** Of those, how many have no other live reason of theirs on the same asset and side. */
+  stillHoldingNoLiveReason: number
+  /** Thesis ids in `stillHolding` that have no other live reason, for the card's highlight. */
+  noLiveReasonIds: number[]
+}
+
+/** Arithmetic over one trader's reasons: live, ended, and proven wrong but still held. */
+export function traderReasonSummary(rows: TraderReasonRow[]): TraderReasonSummary {
+  const live = rows.filter((r) => !r.endReason).sort((a, b) => b.backerCount - a.backerCount || a.thesisId - b.thesisId)
+  const ended = rows.filter((r) => r.endReason).sort((a, b) => (b.endAt ?? "").localeCompare(a.endAt ?? "") || a.thesisId - b.thesisId)
+  const liveSides = new Set(live.filter((r) => r.side !== "both").map((r) => `${r.assetId}:${r.side}`))
+  const wrong = ended.filter((r) => r.endReason === "invalidated")
+  const held = wrong.filter((r) => r.side !== "both" && r.holding === r.side)
+  const bare = held.filter((r) => !liveSides.has(`${r.assetId}:${r.side}`))
+  return { live, ended, provenWrong: wrong.length, stillHolding: held.length, stillHoldingNoLiveReason: bare.length, noLiveReasonIds: bare.map((r) => r.thesisId) }
+}
+
+/** The line a share card and an X post carry. Plain counts, no verdict on the person. */
+export function traderReasonLine(handleOrName: string, s: Pick<TraderReasonSummary, "live" | "provenWrong" | "stillHolding">): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
+  const parts = [n(s.live.length, "reason live", "reasons live"), `${s.provenWrong} proven wrong`]
+  if (s.provenWrong) parts.push(`still holding ${s.stillHolding}`)
+  return `${handleOrName}: ${parts.join(", ")}`
+}
