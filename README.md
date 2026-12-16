@@ -9,8 +9,8 @@
 [![Telegram](https://img.shields.io/badge/telegram-%40Nihility567__bot-2563eb)](https://t.me/Nihility567_bot)
 ![Email](https://img.shields.io/badge/email-alerts%20live-2ecc71)
 ![Day-one checks](https://img.shields.io/badge/day--one%20checks-4%2F4%20passing-2ecc71)
-![Unit tests](https://img.shields.io/badge/tests-186%20unit%20%2B%2012%20contract%20passing-2ecc71)
-![Browser walks](https://img.shields.io/badge/browser%20walks-26%20steps%20passing-2ecc71)
+![Unit tests](https://img.shields.io/badge/tests-201%20unit%20%2B%2012%20contract%20passing-2ecc71)
+![Browser walks](https://img.shields.io/badge/browser%20walks-27%20steps%20passing-2ecc71)
 ![Data](https://img.shields.io/badge/data-Centaur%20API%20v2-2563eb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
@@ -66,6 +66,7 @@ A REASON  ≠  A PRICE MOVE        STILL HOLDING  ≠  STILL RIGHT
 | Price context | Live | price now, each side's average entry and open return, each backer's open return, from Centaur's open positions |
 | Explore | Live | `/dashboard/explore`: top live reasons, recently ended, where traders piled in this week, by market |
 | Trader page and follow | Live | `/dashboard/trader/{id}`: 1, 7 and 30 day record, open positions, moves in the last 30 days; a followed trader's opens, adds, trims and closes arrive in your round-up |
+| Check an account | Live | `/dashboard/check`: paste an X handle, a profile link or a name and see the reasons that trader backs, which were proven wrong, and which they kept holding after; each account page carries its own share card. On 16 Dec 2026 @TheLongInvest read 13 live reasons, 8 proven wrong, 6 still held after being proven wrong, the same on every reload |
 | Reason scoreboard | Live | `/dashboard/scoreboard`: per trader, how the reasons they backed ended; sort by least or most often wrong; a share only from 5 reasons up |
 | Public record | Live | `/dashboard/record`; fills as ends arrive |
 | Your own reason | Live | a note per holding with a date to look again; it comes back in your round-up on that date |
@@ -108,6 +109,7 @@ reason left.
 - [What Nihility is NOT](#what-nihility-is-not)
 - [The problem](#the-problem)
 - [What it does](#what-it-does)
+- [Check an account](#check-an-account)
 - [A holder's week, step by step](#a-holders-week-step-by-step)
 - [What you get told, and when](#what-you-get-told-and-when)
 - [Without Centaur, there is no Nihility](#without-centaur-there-is-no-nihility)
@@ -197,6 +199,8 @@ keeps score of which reasons survive.
 - **Timeline**: support for a reason over time, rebuilt from post dates, then daily snapshots.
 - **Traders**: each backer has a page with their record and open positions; follow one and their
   moves arrive in your round-up.
+- **Check an account**: paste a trader's X handle and see their reasons, which were proven wrong,
+  and which they kept holding anyway; one link to share.
 - **Reason scoreboard**: which traders' reasons play out and which get proven wrong, sortable.
 - **Explore**: top live reasons in every market, recent ends, and where traders piled in this week.
 - **Your own words**: a note per holding with a date to look again, sent back to you on that day.
@@ -209,6 +213,39 @@ keeps score of which reasons survive.
   own feedback.
 - **No account**: a random key in your browser; a restore link moves it to another device; export
   and delete are one click each.
+
+## Check an account
+
+Someone on X says they are long for a reason. Paste their handle at
+[`/dashboard/check`](https://nihility-app.vercel.app/dashboard/check) and Nihility shows:
+
+- **Live reasons**: the reasons they back today, each with what would prove it wrong.
+- **Proven wrong**: their reasons that ended as invalidated in the last 30 days.
+- **Proven wrong, still holding**: of those, the ones where they still hold the side the reason
+  argued, and how many of them have no other live reason of theirs on that side.
+
+A handle with or without `@`, an `x.com/<handle>` link or a plain name all work; an exact handle
+match opens the account straight away. The account page (`/dashboard/trader/{id}`) carries its own
+1200x630 share card with the three counts and the latest proven-wrong reason they kept holding, and
+a copy line for an X post. The line states counts and never a verdict on the person.
+
+**How it is read.** Centaur has no "reasons by trader" read. Nihility picks the six assets the
+trader holds now or posted views on lately (a held asset weighs 5, a view 1), reads each asset's
+top 10 live reasons and every reason that ended there in the last 30 days, and keeps those that
+list the trader as a backer. Their backer row says whether they still hold the side. Every count is
+labelled *at least*: a reason on an unscanned asset, or past the first 50 backers, is not seen.
+
+**Same numbers on every reload.** The first build capped the ended reasons read per asset, so a
+new ending pushed an older one out of the list and an account's counts drifted from one day to the
+next. Every ended reason Centaur lists is read now. A detail read that fails is retried once; one
+that still fails is counted, the page says *Centaur did not answer for N of the reasons*, and that
+answer is not cached, so the next visit reads again. Three test accounts gave identical counts on
+every reload before release.
+
+| Route | What it does |
+|---|---|
+| `/api/traders/search?q=` | Centaur's trader directory by handle, link or name; junk is refused before Centaur is asked |
+| `/api/traders/{id}/reasons` | the scan above: live, ended, proven wrong, still holding, and how many reads went unanswered; an hour at the edge when complete, never cached when partial |
 
 ## A holder's week, step by step
 
@@ -382,6 +419,8 @@ sequenceDiagram
 | `/api/reasons/{id}` | GET | one reason with backers, the other side, timeline and split |
 | `/api/reasons/{id}/snapshots` | GET | the daily record of a followed reason |
 | `/api/traders/{id}` | GET | a trader's record, open positions and recent moves |
+| `/api/traders/search?q=` | GET | traders by X handle, profile link or name |
+| `/api/traders/{id}/reasons` | GET | a trader's live and ended reasons, proven wrong, still holding after, unanswered reads |
 | `/api/explore?state=live\|ended\|moving&class=` | GET | market-wide reasons, recent ends, where traders piled in |
 | `/api/scoreboard?assets=` | GET | traders by how their reasons ended |
 | `/api/record` | GET | every end and reopen Nihility has seen |
@@ -528,6 +567,12 @@ sequenceDiagram
   our gold funds pointed at) and listed gold as asset 2047. A search cached for a day still offered
   the old one, and adding it failed with "No asset with that id". The live contract test caught
   the funds; they now point at 2047, and search results are cached for an hour, not a day.
+- **Trap: counts that drifted between reloads.** The first account check capped how many ended
+  reasons it read per asset. A new ending pushed an older one off that list, so the same account showed
+  different counts from one day to the next, and a read that timed out was dropped without a trace.
+  Every ended reason is read now, a failed read is retried once and then counted and shown, and a
+  partial answer is never cached. Pinned by `retries a failed read once, and counts a reason Centaur
+  never answered instead of dropping it quietly`.
 - **Trap: inline lookups that could never arrive.** The bot's webhook was registered for
   `message` updates only, so Telegram would have dropped every inline query. `inline_query` is in
   the list now.
@@ -543,7 +588,8 @@ sequenceDiagram
 | `/dashboard` | add holdings (search, paste or CSV), see the top live reason for each, your reasons with how many still hold, your own notes |
 | `/dashboard/asset/{id}` | price now and both sides' entries, open long and short counts, every live and ended reason, "This is why I hold" |
 | `/dashboard/reason/{id}` | the tripwire, Centaur's latest check, the end proof, the split, the timeline, the daily record, backers with returns, the other side, share |
-| `/dashboard/trader/{id}` | a trader's record, open positions and moves; follow |
+| `/dashboard/check` | paste an X handle, a profile link or a name; opens the account |
+| `/dashboard/trader/{id}` | a trader's reasons (live, proven wrong, still holding after), record, open positions and moves; follow; share card |
 | `/dashboard/explore` | top live reasons by market, recent ends, where traders piled in this week |
 | `/dashboard/ended` | reasons on your holdings that ended in 30 days, by outcome, with the split |
 | `/dashboard/scoreboard` | traders by how their reasons ended; sort, floor, search |
@@ -650,14 +696,14 @@ Telegram, email, the Centaur webhook and the jobs each switch on with their vari
 
 | Command | What it runs |
 |---|---|
-| `npm test` | 186 unit and route tests (the 12 contract tests skip without a key) |
+| `npm test` | 201 unit and route tests (the 12 contract tests skip without a key) |
 | `npm run test:contract` | 12 checks against the live Centaur API, including the bot's lookup (needs `CENTAUR_API_KEY`) |
 | `npm run typecheck` | strict TypeScript over the whole app |
 | `npm run build` | the production build |
 | `python3 scripts/e2e_firefox.py [url]` | 13-step Firefox walk: landing links, add, adopt, reload, reason, every page; deletes its profile |
-| `python3 scripts/e2e_v2.py [url]` | 13-step Firefox walk: import, fund tickers, own reason, trader, follow, settings, export, restore link on a phone, scoreboard, explore, delete |
+| `python3 scripts/e2e_v2.py [url]` | 14-step Firefox walk: import, fund tickers, own reason, trader, follow, settings, export, restore link on a phone, scoreboard, explore, check an account, delete |
 | `bash scripts/smoke-v2.sh [url]` | API smoke for import, notes, settings, follows, explore, export and delete |
-| `bash scripts/check-all.sh` | everything above against production, plus guards, the bundle secret search and the database audit |
+| `bash scripts/check-all.sh` | everything above against production, plus guards, the bundle secret search, three reads of one account's counts, and the database audit |
 | `node --env-file=.env.local scripts/tg-proof.mjs info\|test\|end\|restore` | a real Telegram test message and a practice end through the signed webhook, then put back |
 | `python3 -m unittest -v experiments/test_day_one.py` | the four day-one data checks |
 | `node --env-file=.env.local scripts/backtest-warning.ts` then `node scripts/backtest-report.ts` | the backers-leaving backtest (about four minutes, about 2,800 reads) and its page, `docs/BACKTEST.md` |
@@ -707,11 +753,12 @@ signing secret in `CENTAUR_WEBHOOK_SECRET`. The cron schedule lives in `web/verc
 | Centaur's last good answer: kept, served on refusal or outage, never to the daily job | `web/tests/centaur-cache.test.ts` | 11 |
 | Telegram webhook: /why in private and groups, inline lookups, account commands kept private | `web/tests/telegram-webhook.test.ts` | 8 |
 | The sample alert on Holdings: the bot's own message, parsed without injecting HTML | `web/tests/alert-preview.test.ts`, `web/tests/tg-parts.test.ts` | 7 |
-| **Unit and route total** | | **186** |
+| Check an account: handle parsing, which assets to scan, the counts, the share line, both routes, the retry and the unanswered count | `web/tests/check.test.ts` | 15 |
+| **Unit and route total** | | **201** |
 | Contract tests against the live Centaur API | `web/tests/contract/centaur.contract.test.ts` | 9 |
 | The bot's /why lookup against the live API: a stock, a fund, an unknown ticker | `web/tests/contract/lookup.contract.test.ts` | 3 |
 | Day-one data checks | `experiments/test_day_one.py` | 4 |
-| Browser walks on Firefox, run against production | `web/scripts/e2e_firefox.py`, `web/scripts/e2e_v2.py` | 13 + 13 steps |
+| Browser walks on Firefox, run against production | `web/scripts/e2e_firefox.py`, `web/scripts/e2e_v2.py` | 13 + 14 steps |
 
 The route tests run the real handlers with Centaur, the database and Telegram replaced by in-memory
 fakes; the contract tests are the other half, pinning the live API's shapes and limits so a change
@@ -727,8 +774,8 @@ repository starts on 12 Dec 2026.
 
 ## Build plan
 
-Ten steps, each with an acceptance line, all done, plus email alerts (done) and a **Later** list
-(broker sync, earnings calendar) in [docs/BUILD.md](docs/BUILD.md).
+Ten steps, each with an acceptance line, all done, plus email alerts and check an account (both
+done) and a **Later** list (broker sync, earnings calendar) in [docs/BUILD.md](docs/BUILD.md).
 
 ## Documentation
 
