@@ -15,6 +15,7 @@ const config: NextConfig = {
   // files read at runtime with fs: share-card fonts and the synced documents
   outputFileTracingIncludes: {
     "/dashboard/reason/[id]/opengraph-image": ["./og/**"],
+    "/dashboard/trader/[id]/opengraph-image": ["./og/**"],
     "/docs/[slug]": ["./content/**"],
   },
 }
