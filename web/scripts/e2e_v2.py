@@ -149,6 +149,15 @@ with sync_playwright() as p:
     expect(pg.get_by_text("traders").first).to_be_visible(timeout=T)
     ok("explore: piling in this week")
 
+    # 10b. check an account: a pasted handle opens straight to that trader's reasons
+    pg.goto(B + "/dashboard/check", wait_until="load")
+    pg.get_by_label("X handle, profile link or name").fill("@TheLongInvest")
+    pg.get_by_role("button", name="Check").click()
+    pg.wait_for_url(re.compile(r"/dashboard/trader/2281$"), timeout=T)
+    expect(pg.get_by_role("heading", name="Their reasons")).to_be_visible(timeout=60000)
+    expect(pg.get_by_text("Proven wrong, still holding")).to_be_visible(timeout=T)
+    ok("check an account: @TheLongInvest opens the trader with live, proven-wrong and still-holding counts")
+
     # 11. delete everything, then the same browser starts fresh
     pg.goto(B + "/dashboard/alerts", wait_until="load")
     pg.get_by_role("button", name="Delete everything").click()
