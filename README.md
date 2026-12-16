@@ -634,6 +634,11 @@ sequenceDiagram
   which can be hours old; the server log records when it was kept.
 - **Some funds are not in Centaur's directory.** Common index, metal and crypto funds are mapped to
   the asset they track; any other unknown ticker is reported back as not found.
+- **Empty profiles pile up for a while.** A profile is created the first time someone opens the
+  app, before they add anything, so people who look and leave leave an empty one behind. On
+  16 Dec 2026 the production database held 11 profiles, 9 of them empty. They hold no data, and the
+  daily job deletes any profile that stays empty for 30 days (`web/scripts/profiles-audit.mjs`
+  shows the count).
 
 ## Tech stack
 
