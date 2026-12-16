@@ -11,13 +11,19 @@
 | 7 | Timeline | the backfilled series for a thesis matches `experiments/` test 4; daily snapshots append | Built: backfill from post dates on every reason page; snapshots began 12 Dec 2026 |
 | 8 | Reason scoreboard and public record | every row links to the thesis and its end; reopens shown | Done: `/dashboard/record` and `/dashboard/scoreboard` |
 | 9 | Share cards | each reason URL renders a preview card | Done: per-reason card at `/dashboard/reason/{id}/opengraph-image` |
-| 10 | Tests, README update, deploy | test badge equals the runner total; live URL serves the same build as `main` | Done: 186 unit and route tests, 12 contract checks, two Firefox walks, live URL from `main` |
+| 10 | Tests, README update, deploy | test badge equals the runner total; live URL serves the same build as `main` | Done: 201 unit and route tests, 12 contract checks, two Firefox walks (13 + 14 steps), live URL from `main` |
 
 ## Email alerts
 
 | Ships | Accepted when | Status |
 |---|---|---|
 | The same alerts as Telegram by email: a confirm link first, ends at once, the round-up at the holder's hour, one-click unsubscribe | a confirmed address gets a real round-up; the unsubscribe link stops them | Done. On 13 Dec 2026 a real inbox received the confirmation, a test and a round-up through Brevo; the one-click unsubscribe removed the address |
+
+## Check an account
+
+| Ships | Accepted when | Status |
+|---|---|---|
+| `/dashboard/check`: paste an X handle, link or name; the account page shows live reasons, proven wrong, and proven wrong but still holding, with a share card | the same account gives the same counts on every reload; a read Centaur does not answer is retried, then counted and shown, never dropped; the pages pass the production check | Done. On 16 Dec 2026 @TheLongInvest read 13 live, 8 proven wrong, 6 still holding on every reload; `web/tests/check.test.ts` adds 15 tests |
 
 ## Later
 
