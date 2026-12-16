@@ -257,3 +257,31 @@ export async function sendFeedback(f: Feedback): Promise<void> {
     throw new CentaurError(res.status, body.error?.code ?? "UPSTREAM", body.error?.message ?? `Centaur answered ${res.status}`)
   }
 }
+
+export interface TraderHit {
+  id: number
+  name: string
+  avatarUrl: string | null
+  source: { platform: string; handle: string | null; displayName: string | null; profileUrl: string | null; avatarUrl: string | null; audienceCount: number | null } | null
+}
+
+/** Centaur's trader directory: matches a handle (with or without @) or a name. */
+export async function searchTraders(search: string): Promise<TraderHit[]> {
+  const data = await centaurGet<{ results: TraderHit[] }>("/traders", { search, limit: 6 }, 3600)
+  return data.results ?? []
+}
+
+export interface ViewRow {
+  id: number
+  direction: "long" | "short" | null
+  traderId: number
+  assetId: number
+  writtenAt: string
+}
+
+/** A trader's posted views over the last 90 days (Centaur's look-back limit), newest first. */
+export async function traderViews(traderId: number): Promise<ViewRow[]> {
+  const since = `${new Date(Date.now() - 89 * 86400_000).toISOString().slice(0, 10)}T00:00:00.000Z`
+  const data = await centaurGet<{ results: ViewRow[] }>("/views", { traderIds: traderId, startTime: since, limit: 200 }, 3600)
+  return data.results ?? []
+}
