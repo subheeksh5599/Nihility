@@ -117,7 +117,8 @@ export function TraderReasons({ traderId, label }: { traderId: number; label: st
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-medium tracking-tight">Their reasons</h2>
             <p className="max-w-[60ch] text-sm text-muted-foreground">
-              What they argue for their positions, what ended, and what they kept after their own reason was proven wrong.
+              What they argue for their positions, what ended, and what they kept after their own reason was proven wrong. As of{" "}
+              <span className="num">{new Date(r.readAt).toISOString().slice(11, 16)} UTC</span>.
             </p>
           </div>
           <Share line={line} />
@@ -164,7 +165,7 @@ export function TraderReasons({ traderId, label }: { traderId: number; label: st
       <p className="text-xs text-muted-foreground">
         At least these: Centaur lists reasons per asset, not per trader, so Nihility read {r.scannedReasons} reasons (the top live ones and every one that ended in the last 30 days) on the{" "}
         {r.scannedAssets} assets they hold or posted about most, and kept the ones that name them as a backer. “Holding” is their open position on that asset now, as
-        Centaur records it.
+        Centaur records it. Read {new Date(r.readAt).toISOString().slice(11, 16)} UTC; each Centaur answer is at most 15 minutes old.
       </p>
     </section>
   )

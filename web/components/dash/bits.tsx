@@ -143,6 +143,7 @@ export function AdoptButton({ thesis, assetHeld, size = "default" }: { thesis: P
   const ready = useNihility((s) => Boolean(s.profile))
   const adopt = useNihility((s) => s.adopt)
   const unadopt = useNihility((s) => s.unadopt)
+  const linked = useNihility((s) => Boolean(s.profile?.telegram.linked))
   if (!assetHeld) return null
   const onClick = async () => {
     try {
@@ -151,7 +152,11 @@ export function AdoptButton({ thesis, assetHeld, size = "default" }: { thesis: P
         toast.add({ title: "Removed from your reasons", type: "info" })
       } else {
         await adopt(thesis.id)
-        toast.add({ title: "Added to your reasons", description: "You will hear when it ends or reads live again.", type: "success" })
+        toast.add({
+          title: "Added to your reasons",
+          description: linked ? "You will hear on Telegram when it ends or reads live again." : "Connect Telegram on the Alerts page to be told when it ends.",
+          type: "success",
+        })
       }
     } catch (err) {
       toast.add({ title: "Not saved", description: (err as Error).message, type: "error" })

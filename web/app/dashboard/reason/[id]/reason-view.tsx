@@ -126,6 +126,13 @@ export function ReasonView() {
         <h1 className="max-w-[40ch] text-2xl leading-tight font-medium tracking-tight md:text-3xl">{t.title}</h1>
         <p className="max-w-[72ch] text-muted-foreground">{t.statement}</p>
         <Share title={t.title} />
+        {held && (
+          // on narrow screens the side panel falls below a long backer table, so the one action sits here too
+          <div className="flex flex-wrap items-center gap-3 lg:hidden">
+            <AdoptButton thesis={t} assetHeld />
+            <span className="text-sm text-muted-foreground">Mark it and Nihility tells you the day it ends.</span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
