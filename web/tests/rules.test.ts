@@ -90,6 +90,11 @@ describe("telegram text is escaped", () => {
     expect(m).toContain("Ended as of 8 Dec 2026")
     expect(m).toContain("/dashboard/reason/5792")
   })
+  it("says one trader, not one traders", () => {
+    const one = messageFor({ id: "e2", source: "webhook", kind: "ended", thesisId: 1, assetId: 1, title: "x", side: "long", horizon: null, endReason: "expired", endAt: "2026-12-08T14:19:31Z", backerCount: 1 }, null)
+    expect(one).toContain("1 trader backed it.")
+    expect(one).not.toContain("1 traders")
+  })
 })
 
 describe("display order", () => {

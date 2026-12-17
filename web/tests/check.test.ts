@@ -161,7 +161,7 @@ describe("GET /api/traders/{id}/reasons", () => {
     expect(body.stillHoldingNoLiveReason).toBe(1)
     expect(body.noLiveReasonIds).toEqual([20])
     expect(body.ended[0].asset).toMatchObject({ symbol: expect.stringMatching(/^A/) })
-    expect(res.headers.get("cache-control")).toContain("s-maxage=3600")
+    expect(res.headers.get("cache-control")).toContain("s-maxage=900")
   })
   it("reads nothing for a trader with no positions or views", async () => {
     reads.length = 0

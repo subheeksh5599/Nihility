@@ -57,7 +57,7 @@ export function messageFor(e: ReasonEvent, adoptedHorizon: string | null): strin
     ``,
     `${esc(e.title)}`,
     ``,
-    `Ended as of ${esc(formatDay(e.endAt))}. ${e.backerCount != null ? `${e.backerCount} traders backed it.` : ""}`,
+    `Ended as of ${esc(formatDay(e.endAt))}. ${e.backerCount != null ? `${e.backerCount} ${e.backerCount === 1 ? "trader" : "traders"} backed it.` : ""}`,
   ]
   if (adoptedHorizon) lines.push(`Your time frame: ${esc(horizonLabel(adoptedHorizon))}.`)
   lines.push(`<a href="${link}">See why, the sources, and who still holds</a>`)
