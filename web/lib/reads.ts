@@ -261,6 +261,7 @@ export async function traderReasons(traderId: number) {
   const withAsset = (r: TraderReasonRow) => ({ ...r, asset: byId.get(r.assetId) ?? null })
   return {
     traderId,
+    readAt: new Date().toISOString(),
     scannedAssets: assetIds.length,
     scannedReasons: candidates.length,
     /** Reasons Centaur did not answer for, even after a retry. Non-zero means the counts are short. */

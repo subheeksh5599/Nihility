@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams
   if (q.get("state") === "moving") {
     try {
-      return NextResponse.json(await moving(), { headers: cacheFor(1800) })
+      return NextResponse.json(await moving(), { headers: cacheFor(900) })
     } catch (err) {
       return fromError(err)
     }
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const cls = q.get("class") ?? undefined
   if (cls && !CLASSES.has(cls)) return fail(422, "BAD_CLASS", "class is one of crypto, stocks, indices, commodities, fx")
   try {
-    return NextResponse.json(await explore(state, cls), { headers: cacheFor(1800) })
+    return NextResponse.json(await explore(state, cls), { headers: cacheFor(900) })
   } catch (err) {
     return fromError(err)
   }

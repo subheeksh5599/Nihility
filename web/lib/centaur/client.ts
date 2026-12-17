@@ -118,11 +118,11 @@ export async function getAsset(id: number): Promise<Asset | null> {
   return data.results?.find((a) => a.id === id) ?? null
 }
 
-export function assetTheses(assetId: number, ended = false, revalidate = 3600): Promise<AssetTheses> {
+export function assetTheses(assetId: number, ended = false, revalidate = 900): Promise<AssetTheses> {
   return centaurGet<AssetTheses>(`/assets/${assetId}/theses`, { state: ended ? "ended" : undefined }, revalidate)
 }
 
-export function thesisDetail(id: number, backerLimit = 50, revalidate = 3600): Promise<ThesisDetail> {
+export function thesisDetail(id: number, backerLimit = 50, revalidate = 900): Promise<ThesisDetail> {
   return centaurGet<ThesisDetail>(`/theses/${id}`, { backerLimit }, revalidate)
 }
 
@@ -156,7 +156,7 @@ export async function assetsByIds(ids: number[]): Promise<Asset[]> {
 }
 
 export function topTheses(opts: { state: "live" | "ended"; assetClass?: string; side?: string; limit?: number }) {
-  return centaurGet<{ theses: (import("./types").Thesis & { assetId: number })[] }>("/theses", { state: opts.state, assetClass: opts.assetClass, side: opts.side, limit: Math.min(opts.limit ?? 50, 50) }, 3600)
+  return centaurGet<{ theses: (import("./types").Thesis & { assetId: number })[] }>("/theses", { state: opts.state, assetClass: opts.assetClass, side: opts.side, limit: Math.min(opts.limit ?? 50, 50) }, 900)
 }
 
 /** Ticker → asset, through Centaur's instrument directory (VOO and SPY both map to the S&P 500). */
